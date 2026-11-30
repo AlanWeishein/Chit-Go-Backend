@@ -16,6 +16,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +39,7 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
     private static final String YA_EXISTE = "Ya existe un usuario con ese nombre";
     private static final String DE_BAJA = "El empleado está dado de baja";
     private static final String NO_ESTA_EN_LA_LISTA = "El usuario no está en la lista de este local.";
+    private static final String MESAS_SIN_MOZO = "/api/v1/alertas/mesas-sin-mozo";
 
     // --- CP-27
 
@@ -226,6 +230,102 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
                 });
     }
 
+    // --- Borrar una ausencia que no empezó (ST-41)
+
+    @Test
+    void CF_14_06_borrarLasVacacionesQueEmpiezanHoyDevuelveAAnaAlLoginYASusMesas() throws Exception {
+        aLasDoceDeHoy();
+        Cookie admin = sesionDelAdmin();
+        Long ana = empleadoDe("Ana");
+        Long mesa4 = mesaDe("4", "La Esquina"); // la mesa 4 es solo de Ana
+        Long ausencia = cargarVacaciones(admin, ana, hoy(), null);
+        mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
+                .andExpect(jsonPath("$.usuarios[*].nombre", not(hasItem("Ana"))));
+        mvc.perform(get(MESAS_SIN_MOZO).cookie(admin))
+                .andExpect(jsonPath("$[*].id", hasItem(mesa4.intValue())));
+
+        enviar(delete(EMPLEADOS + "/" + ana + "/ausencias/" + ausencia).cookie(admin))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
+                .andExpect(jsonPath("$.usuarios[*].nombre", hasItem("Ana")));
+        pin(usuarioDe("Ana"), "5678", dispositivoDe(usuarioDe("Ana"))).andExpect(status().isOk());
+        mvc.perform(get(MESAS_SIN_MOZO).cookie(admin))
+                .andExpect(jsonPath("$[*].id", not(hasItem(mesa4.intValue()))));
+        mvc.perform(get(EMPLEADOS + "/" + ana + "/ausencias").cookie(admin))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(EMPLEADOS + "/" + ana).cookie(admin)).andExpect(jsonPath("$.ausenciaVigente").value(false));
+    }
+
+    @Test
+    void borrarUnaQueEmpiezaMananaDa204YQuedaEnLaAuditoriaConSusDatosEnAntes() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        Long ana = empleadoDe("Ana");
+        Long ausencia = cargarVacaciones(admin, ana, hoy().plusDays(1), hoy().plusDays(3));
+
+        enviar(delete(EMPLEADOS + "/" + ana + "/ausencias/" + ausencia).cookie(admin))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ausencia WHERE id = ?", Integer.class, ausencia))
+                .isZero();
+        assertThat(accionesNuevas()).containsExactly("CREAR_AUSENCIA", "BORRAR_AUSENCIA");
+        Map<String, Object> registro = jdbc.queryForMap("""
+                SELECT entidad, usuario_id, valor_anterior ->> '$.empleadoId' AS empleado,
+                       valor_anterior ->> '$.tipo' AS tipo, valor_anterior ->> '$.desde' AS desde,
+                       valor_anterior ->> '$.hasta' AS hasta, valor_nuevo
+                FROM registro_auditoria WHERE accion = 'BORRAR_AUSENCIA' AND entidad_id = ?""", ausencia);
+        assertThat(registro.get("entidad")).isEqualTo("AUSENCIA");
+        assertThat(((Number) registro.get("usuario_id")).longValue())
+                .isEqualTo(jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'admin@laesquina.test'",
+                        Long.class));
+        assertThat(registro.get("empleado")).isEqualTo(ana.toString());
+        assertThat(registro.get("tipo")).isEqualTo("VACACIONES");
+        assertThat(registro.get("desde")).isEqualTo(hoy().plusDays(1).toString());
+        assertThat(registro.get("hasta")).isEqualTo(hoy().plusDays(3).toString());
+        assertThat(registro.get("valor_nuevo")).isNull();
+    }
+
+    @Test
+    void borrarUnaQueEmpezoAyerDa409YSigueAhi() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        Long ana = empleadoDe("Ana");
+        Long ausencia = cargarVacaciones(admin, ana, hoy().minusDays(1), null);
+        Map<String, List<Map<String, Object>>> antes = foto();
+
+        enviar(delete(EMPLEADOS + "/" + ana + "/ausencias/" + ausencia).cookie(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La ausencia ya empezó: se termina, no se borra"));
+
+        assertThat(foto()).isEqualTo(antes);
+        assertThat(accionesNuevas()).containsExactly("CREAR_AUSENCIA");
+        mvc.perform(get(EMPLEADOS + "/" + ana + "/ausencias").cookie(admin))
+                .andExpect(jsonPath("$[*].id", contains(ausencia.intValue())));
+    }
+
+    @Test
+    void elAdminDeLaEsquinaNoBorraUnaAusenciaDeElPuerto() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        Long juanDelPuerto = empleadoDeElPuerto();
+        jdbc.update("""
+                INSERT INTO ausencia (local_id, empleado_id, tipo, desde, hasta, creada_por_usuario_id)
+                VALUES (?, ?, 'FRANCO', ?, NULL, (SELECT id FROM usuario WHERE email = 'dueno@elpuerto.test'))""",
+                localDe("El Puerto"), juanDelPuerto, hoy().plusDays(1));
+        Long ausencia = jdbc.queryForObject("SELECT MAX(id) FROM ausencia", Long.class);
+        Map<String, List<Map<String, Object>>> antes = foto();
+
+        enviar(delete(EMPLEADOS + "/" + juanDelPuerto + "/ausencias/" + ausencia).cookie(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("El empleado no existe"))
+                .andExpect(content().string(not(containsString("Puerto"))));
+        // Con un empleado de La Esquina y el id de la ausencia de El Puerto, tampoco.
+        enviar(delete(EMPLEADOS + "/" + empleadoDe("Juan") + "/ausencias/" + ausencia).cookie(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("La ausencia no existe"));
+
+        assertThat(foto()).isEqualTo(antes);
+        assertThat(auditoriaNueva()).isEmpty();
+    }
+
     // --- Sin número
 
     @Test
@@ -254,7 +354,8 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
                         .contentType(MediaType.APPLICATION_JSON).content(ausenciaJson)),
                 enviar(patch(EMPLEADOS + "/" + puerto + "/ausencias/1").cookie(admin)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(cuerpo(Map.of("hasta", hoy().toString())))));
+                        .content(cuerpo(Map.of("hasta", hoy().toString())))),
+                enviar(delete(EMPLEADOS + "/" + puerto + "/ausencias/1").cookie(admin)));
         for (ResultActions pedido : pedidos) {
             pedido.andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.detail").value("El empleado no existe"))
@@ -391,6 +492,25 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
 
     private Map<String, String> turno(String dia, String inicio, String fin) {
         return Map.of("dia", dia, "horaInicio", inicio, "horaFin", fin);
+    }
+
+    /** Vacaciones cargadas por la ruta del Admin. {@code hasta} null: sin fecha de vuelta. */
+    private Long cargarVacaciones(Cookie admin, Long empleadoId, LocalDate desde, LocalDate hasta) throws Exception {
+        Map<String, String> ausencia = new HashMap<>(Map.of("tipo", "VACACIONES", "desde", desde.toString()));
+        if (hasta != null) {
+            ausencia.put("hasta", hasta.toString());
+        }
+        return id(enviar(post(EMPLEADOS + "/" + empleadoId + "/ausencias").cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo(ausencia)))
+                .andExpect(status().isCreated()));
+    }
+
+    /**
+     * Lleva el reloj a las 12 de hoy en el local, así los turnos de la seed (de 00:00 a 23:59) están en curso sin
+     * importar la hora a la que corra el test. Queda en el mismo día: hoy() no cambia.
+     */
+    private void aLasDoceDeHoy() {
+        reloj.avanzar(Duration.between(reloj.ahora(), hoy().atTime(LocalTime.NOON).atZone(ZONA).toInstant()));
     }
 
     private Long crearMozo(Cookie admin, String nombre, String nombreUsuario, String pin) throws Exception {

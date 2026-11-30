@@ -41,6 +41,7 @@ import com.chitgo.pedidos.dominio.ItemPedido;
 import com.chitgo.pedidos.dominio.Mesa;
 import com.chitgo.pedidos.dominio.Pedido;
 import com.chitgo.pedidos.dominio.Ticket;
+import com.chitgo.pedidos.dominio.puertos.ClienteSesionRepository;
 import com.chitgo.pedidos.dominio.puertos.CuentaRepository;
 import com.chitgo.pedidos.dominio.puertos.PedidoRepository;
 import com.chitgo.pedidos.dominio.puertos.PublicadorDeEventos;
@@ -135,8 +136,9 @@ class ReimprimirTicketServiceTest {
         when(cuentas.guardar(any(Cuenta.class))).thenAnswer(inv -> inv.getArgument(0));
         when(pedidos.guardar(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(tickets.guardar(any(Ticket.class))).thenAnswer(inv -> conId(inv.getArgument(0), 99L));
-        CerrarCuentaService cierre = new CerrarCuentaService(cuentas, pedidos, tickets, new ArmadorDePedidos(carta),
-                armadorDeTicket, mock(PublicadorDeEventos.class), mock(Auditor.class), new RelojDePrueba(CIERRE));
+        CerrarCuentaService cierre = new CerrarCuentaService(cuentas, pedidos, tickets,
+                mock(ClienteSesionRepository.class), new ArmadorDePedidos(carta), armadorDeTicket,
+                mock(PublicadorDeEventos.class), mock(Auditor.class), new RelojDePrueba(CIERRE));
 
         TicketDto alCerrar = cierre.cerrar(CARLA, 7L, true, List.of(41L));
         ArgumentCaptor<Ticket> guardado = ArgumentCaptor.forClass(Ticket.class);

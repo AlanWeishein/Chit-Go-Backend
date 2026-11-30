@@ -32,4 +32,9 @@ class ClienteSesionRepositoryAdapter implements ClienteSesionRepository {
     public List<String> tokensAbiertosDelLocal(Long localId) {
         return jpa.tokensDelLocalSinCuentaEn(localId, EstadoCuenta.CERRADA);
     }
+
+    @Override
+    public List<String> tokensDeLaCuenta(Long cuentaId) {
+        return jpa.tokensDeLaCuenta(cuentaId);
+    }
 }

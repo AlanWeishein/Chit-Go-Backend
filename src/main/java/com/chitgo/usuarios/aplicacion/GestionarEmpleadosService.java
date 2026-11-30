@@ -324,19 +324,14 @@ public class GestionarEmpleadosService {
         Ausencia ausencia = empleados.guardarAusencia(new Ausencia(localId, empleado, tipo(datos.tipo()),
                 datos.desde(), datos.hasta(), usuario.usuarioId()));
 
-        Map<String, Object> valores = new LinkedHashMap<>();
-        valores.put("empleadoId", empleado.getId());
-        valores.put("tipo", ausencia.getTipo().name());
-        valores.put("desde", ausencia.getDesde().toString());
-        valores.put("hasta", texto(ausencia.getHasta()));
         auditor.registrar(localId, usuario.usuarioId(), "CREAR_AUSENCIA", ENTIDAD_AUSENCIA, ausencia.getId(), null,
-                valores);
+                valores(ausencia));
         return aAusenciaDto(ausencia);
     }
 
     /**
-     * Termina la ausencia o cambia su fecha de vuelta. No se borra: así queda de cuándo a cuándo faltó. Si ya
-     * terminaba ese día, no guarda ni audita.
+     * Termina la ausencia o cambia su fecha de vuelta. Una que ya empezó no se borra: así queda de cuándo a cuándo
+     * faltó. Si ya terminaba ese día, no guarda ni audita.
      *
      * @throws SolicitudInvalidaException si falta la fecha o es anterior al inicio
      * @throws ReglaDeNegocioException    si el empleado está dado de baja (409)
@@ -356,6 +351,27 @@ public class GestionarEmpleadosService {
                     Collections.singletonMap("hasta", antes), Map.of("hasta", hasta.toString()));
         }
         return aAusenciaDto(ausencia);
+    }
+
+    /**
+     * Borra una ausencia que empieza hoy o más adelante, con el "hoy" del local (ST-41): una cargada por error no
+     * deja al empleado afuera. La auditoría guarda sus datos en "antes".
+     *
+     * @throws ReglaDeNegocioException si el empleado está dado de baja o la ausencia ya empezó (409)
+     * @throws NoEncontradoException   si la ausencia no es de ese empleado o de ese local
+     */
+    @Transactional
+    public void borrarAusencia(UsuarioAutenticado usuario, Long empleadoId, Long ausenciaId) {
+        Long localId = localDe(usuario);
+        Empleado empleado = modificable(empleadoId, localId);
+        Ausencia ausencia = empleados.buscarAusencia(ausenciaId, empleado.getId(), localId)
+                .orElseThrow(() -> new NoEncontradoException(AUSENCIA_NO_EXISTE));
+        ausencia.exigirQueNoEmpezo(hoy());
+
+        Map<String, Object> antes = valores(ausencia);
+        empleados.borrarAusencia(ausencia);
+        auditor.registrar(localId, usuario.usuarioId(), "BORRAR_AUSENCIA", ENTIDAD_AUSENCIA, ausenciaId, antes,
+                null);
     }
 
     private Empleado buscar(Long empleadoId, Long localId) {
@@ -445,6 +461,16 @@ public class GestionarEmpleadosService {
         Map<String, Object> valores = new LinkedHashMap<>();
         valores.put("nombre", empleado.getUsuario().getNombre());
         valores.put("nombreUsuario", empleado.getUsuario().getNombreUsuario());
+        return valores;
+    }
+
+    /** Una ausencia en la auditoría: la que se crea va en "después" y la que se borra, en "antes". */
+    private static Map<String, Object> valores(Ausencia ausencia) {
+        Map<String, Object> valores = new LinkedHashMap<>();
+        valores.put("empleadoId", ausencia.getEmpleado().getId());
+        valores.put("tipo", ausencia.getTipo().name());
+        valores.put("desde", ausencia.getDesde().toString());
+        valores.put("hasta", texto(ausencia.getHasta()));
         return valores;
     }
 

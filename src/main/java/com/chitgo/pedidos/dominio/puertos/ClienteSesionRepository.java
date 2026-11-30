@@ -13,4 +13,7 @@ public interface ClienteSesionRepository {
 
     /** Los tokens de las sesiones de las cuentas no cerradas del local: los celulares que siguen en una mesa. */
     List<String> tokensAbiertosDelLocal(Long localId);
+
+    /** Los tokens de todas las sesiones de la cuenta, el anfitrión y los lectores, en el orden en que entraron. */
+    List<String> tokensDeLaCuenta(Long cuentaId);
 }
