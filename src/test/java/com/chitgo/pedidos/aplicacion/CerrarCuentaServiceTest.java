@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -52,6 +53,7 @@ import com.chitgo.pedidos.dominio.MotivoDeConfirmacion;
 import com.chitgo.pedidos.dominio.Pedido;
 import com.chitgo.pedidos.dominio.Ticket;
 import com.chitgo.pedidos.dominio.TipoEvento;
+import com.chitgo.pedidos.dominio.puertos.ClienteSesionRepository;
 import com.chitgo.pedidos.dominio.puertos.CuentaRepository;
 import com.chitgo.pedidos.dominio.puertos.PedidoRepository;
 import com.chitgo.pedidos.dominio.puertos.PublicadorDeEventos;
@@ -73,6 +75,7 @@ class CerrarCuentaServiceTest {
     private final CuentaRepository cuentas = mock(CuentaRepository.class);
     private final PedidoRepository pedidos = mock(PedidoRepository.class);
     private final TicketRepository tickets = mock(TicketRepository.class);
+    private final ClienteSesionRepository sesiones = mock(ClienteSesionRepository.class);
     private final CartaRepository carta = mock(CartaRepository.class);
     private final LocalRepository locales = mock(LocalRepository.class);
     private final PublicadorDeEventos eventos = mock(PublicadorDeEventos.class);
@@ -96,9 +99,11 @@ class CerrarCuentaServiceTest {
     @BeforeEach
     void preparar() {
         ArmadorDePedidos armador = new ArmadorDePedidos(carta);
-        servicio = new CerrarCuentaService(cuentas, pedidos, tickets, armador, new ArmadorDeTicket(locales, armador),
-                eventos, auditor, new RelojDePrueba(AHORA));
+        servicio = new CerrarCuentaService(cuentas, pedidos, tickets, sesiones, armador,
+                new ArmadorDeTicket(locales, armador), eventos, auditor, new RelojDePrueba(AHORA));
         when(cuentas.buscarPorId(7L, 1L)).thenReturn(Optional.of(cuenta));
+        // El celular de A abrió la cuenta y el de B entró a leer: los dos son sesiones de la cuenta 7.
+        when(sesiones.tokensDeLaCuenta(7L)).thenReturn(List.of("token-de-A", "token-de-B"));
         when(cuentas.guardar(any(Cuenta.class))).thenAnswer(inv -> inv.getArgument(0));
         when(pedidos.guardar(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(tickets.guardar(any(Ticket.class))).thenAnswer(inv -> conId(inv.getArgument(0), 99L));
@@ -138,7 +143,7 @@ class CerrarCuentaServiceTest {
         verify(cuentas, never()).guardar(any());
         verify(pedidos, never()).guardar(any());
         verify(tickets, never()).guardar(any());
-        verifyNoInteractions(auditor, eventos);
+        verifyNoInteractions(auditor, eventos, sesiones);
     }
 
     private static List<Long> ids(List<PedidoSinServirDto> pedidos) {
@@ -517,20 +522,25 @@ class CerrarCuentaServiceTest {
             assertEquals("CERRADA", cerrada.estado());
         }
 
+        // Cada celular recibe primero la cancelación de su pedido y después el mismo cierre que Caja (ST-41).
         ArgumentCaptor<EventoTiempoReal> aClienteA = ArgumentCaptor.forClass(EventoTiempoReal.class);
-        verify(eventos).aCliente(eq("token-de-A"), aClienteA.capture());
-        assertEquals(TipoEvento.CANCELADO, aClienteA.getValue().tipo());
-        assertEquals(41L, aClienteA.getValue().pedidoId());
+        verify(eventos, times(2)).aCliente(eq("token-de-A"), aClienteA.capture());
+        assertEquals(List.of(TipoEvento.CANCELADO, TipoEvento.CUENTA_CERRADA),
+                aClienteA.getAllValues().stream().map(EventoTiempoReal::tipo).toList());
+        assertEquals(41L, aClienteA.getAllValues().get(0).pedidoId());
+        assertEquals(deCaja.get(2), aClienteA.getAllValues().get(1));
         ArgumentCaptor<EventoTiempoReal> aClienteB = ArgumentCaptor.forClass(EventoTiempoReal.class);
-        verify(eventos).aCliente(eq("token-de-B"), aClienteB.capture());
-        assertEquals(TipoEvento.CANCELADO, aClienteB.getValue().tipo());
-        assertEquals(42L, aClienteB.getValue().pedidoId());
-        verify(eventos, times(2)).aCliente(anyString(), any());
+        verify(eventos, times(2)).aCliente(eq("token-de-B"), aClienteB.capture());
+        assertEquals(List.of(TipoEvento.CANCELADO, TipoEvento.CUENTA_CERRADA),
+                aClienteB.getAllValues().stream().map(EventoTiempoReal::tipo).toList());
+        assertEquals(42L, aClienteB.getAllValues().get(0).pedidoId());
+        assertEquals(deCaja.get(2), aClienteB.getAllValues().get(1));
+        verify(eventos, times(4)).aCliente(anyString(), any());
         verify(eventos, never()).aAlertas(any(), any());
     }
 
     @Test
-    void sin_pedidos_cancelados_solo_se_publica_el_cierre_a_caja_y_a_mozos() {
+    void sin_pedidos_cancelados_el_cierre_va_a_caja_a_mozos_y_a_cada_sesion_de_la_cuenta() {
         enLaCuenta(servido40());
 
         servicio.cerrar(CARLA, 7L, false, null);
@@ -539,7 +549,33 @@ class CerrarCuentaServiceTest {
         verify(eventos).aMozos(eq(1L), any(EventoTiempoReal.class));
         verify(eventos, never()).aCocina(any(), any());
         verify(eventos, never()).aPantalla(any(), any());
-        verify(eventos, never()).aCliente(any(), any());
+        for (String token : List.of("token-de-A", "token-de-B")) {
+            verify(eventos).aCliente(eq(token), argThat(e -> e.tipo() == TipoEvento.CUENTA_CERRADA));
+        }
+        verify(eventos, times(2)).aCliente(anyString(), any());
+    }
+
+    @Test
+    void CF_02_09_el_cierre_le_llega_tambien_a_las_sesiones_sin_pedidos_y_se_buscan_por_la_cuenta() {
+        // A pidió; B y C solo miran la carta. Los tokens salen de la cuenta y no de los pedidos.
+        when(sesiones.tokensDeLaCuenta(7L)).thenReturn(List.of("token-de-A", "token-de-B", "token-de-C"));
+        enLaCuenta(servido40());
+
+        servicio.cerrar(CARLA, 7L, false, null);
+
+        verify(sesiones).tokensDeLaCuenta(7L);
+        ArgumentCaptor<String> tokens = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<EventoTiempoReal> cerrada = ArgumentCaptor.forClass(EventoTiempoReal.class);
+        verify(eventos, times(3)).aCliente(tokens.capture(), cerrada.capture());
+        assertEquals(List.of("token-de-A", "token-de-B", "token-de-C"), tokens.getAllValues());
+        for (EventoTiempoReal e : cerrada.getAllValues()) {
+            assertEquals(TipoEvento.CUENTA_CERRADA, e.tipo());
+            assertEquals(7L, e.cuentaId());
+            assertEquals(3L, e.mesaId());
+            assertNull(e.pedidoId());
+            assertEquals("CERRADA", e.estado());
+            assertEquals(AHORA.toString(), e.ocurridoEn());
+        }
     }
 
     @Test

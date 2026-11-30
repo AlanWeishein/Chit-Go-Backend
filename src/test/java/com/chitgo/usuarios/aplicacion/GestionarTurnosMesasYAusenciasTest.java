@@ -451,4 +451,75 @@ class GestionarTurnosMesasYAusenciasTest {
                 .isInstanceOf(ReglaDeNegocioException.class).hasMessage("El empleado está dado de baja");
         verify(empleados, never()).buscarAusencia(anyLong(), anyLong(), anyLong());
     }
+
+    // --- Borrar una ausencia (ST-41)
+
+    @Test
+    void CF_14_06_borrar_una_ausencia_que_empieza_hoy_la_borra_y_audita_sus_datos_en_antes() {
+        Ausencia ausencia = ausenciaDeJuan(5L, HOY, null);
+
+        servicio.borrarAusencia(ADMIN, juan.getId(), 5L);
+
+        verify(empleados).borrarAusencia(ausencia);
+        Map<String, Object>[] valores = auditado("BORRAR_AUSENCIA", "AUSENCIA", 5L);
+        assertThat(valores[0]).containsEntry("empleadoId", juan.getId()).containsEntry("tipo", "VACACIONES")
+                .containsEntry("desde", "2026-11-14").containsEntry("hasta", null).hasSize(4);
+        assertThat(valores[1]).isNull();
+    }
+
+    @Test
+    void una_ausencia_que_empieza_manana_tambien_se_borra() {
+        Ausencia ausencia = ausenciaDeJuan(5L, HOY.plusDays(1), HOY.plusDays(3));
+
+        servicio.borrarAusencia(ADMIN, juan.getId(), 5L);
+
+        verify(empleados).borrarAusencia(ausencia);
+        assertThat(auditado("BORRAR_AUSENCIA", "AUSENCIA", 5L)[0]).containsEntry("desde", "2026-11-15")
+                .containsEntry("hasta", "2026-11-17");
+    }
+
+    @Test
+    void una_ausencia_que_empezo_ayer_da_409_y_no_se_borra_ni_se_audita() {
+        ausenciaDeJuan(5L, HOY.minusDays(1), null);
+
+        assertThatThrownBy(() -> servicio.borrarAusencia(ADMIN, juan.getId(), 5L))
+                .isInstanceOf(ReglaDeNegocioException.class)
+                .hasMessage("La ausencia ya empezó: se termina, no se borra");
+
+        verify(empleados, never()).borrarAusencia(any());
+        verifyNoInteractions(auditor);
+    }
+
+    @Test
+    void el_hoy_para_borrar_es_el_del_local_y_no_el_de_utc() {
+        // 01:00 UTC del 15 son las 22:00 del 14 en Argentina: una ausencia del 14 todavía empieza hoy.
+        GestionarEmpleadosService aLas22 = new GestionarEmpleadosService(empleados, mock(UsuarioRepository.class),
+                mock(RolRepository.class), mesas, mock(CodificadorDeClaves.class), auditor,
+                new RelojDePrueba(Instant.parse("2026-11-15T01:00:00Z")), ReglasDePrueba.DE_HOY);
+        Ausencia deHoy = ausenciaDeJuan(5L, HOY, null);
+
+        aLas22.borrarAusencia(ADMIN, juan.getId(), 5L);
+
+        verify(empleados).borrarAusencia(deHoy);
+    }
+
+    @Test
+    void borrar_la_ausencia_de_otro_empleado_o_de_otro_local_da_404() {
+        ausenciaDeJuan(5L, HOY, null);
+
+        assertThatThrownBy(() -> servicio.borrarAusencia(ADMIN, carla.getId(), 5L))
+                .isInstanceOf(NoEncontradoException.class).hasMessage("La ausencia no existe");
+        assertThatThrownBy(() -> servicio.borrarAusencia(ADMIN, OTRO_LOCAL_ID, 5L))
+                .isInstanceOf(NoEncontradoException.class).hasMessage("El empleado no existe");
+        verify(empleados, never()).borrarAusencia(any());
+        verifyNoInteractions(auditor);
+    }
+
+    @Test
+    void borrar_la_ausencia_de_un_dado_de_baja_da_409() {
+        assertThatThrownBy(() -> servicio.borrarAusencia(ADMIN, hugo.getId(), 5L))
+                .isInstanceOf(ReglaDeNegocioException.class).hasMessage("El empleado está dado de baja");
+        verify(empleados, never()).buscarAusencia(anyLong(), anyLong(), anyLong());
+        verify(empleados, never()).borrarAusencia(any());
+    }
 }

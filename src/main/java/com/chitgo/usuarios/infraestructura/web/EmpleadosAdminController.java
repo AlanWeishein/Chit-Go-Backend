@@ -119,12 +119,21 @@ public class EmpleadosAdminController {
         return empleados.cargarAusencia(usuario, id, cuerpo.aDatos());
     }
 
-    /** Termina la ausencia o cambia su fecha de vuelta. No se borra. */
+    /** Termina la ausencia o cambia su fecha de vuelta. Una que ya empezó no se borra. */
     @PatchMapping("/{id}/ausencias/{ausenciaId}")
     @PreAuthorize("hasAuthority('empleado.gestionar')")
     public AusenciaDto cambiarFinDeAusencia(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable("id") Long id, @PathVariable("ausenciaId") Long ausenciaId,
             @RequestBody FinDeAusenciaRequest cuerpo) {
         return empleados.cambiarFinDeAusencia(usuario, id, ausenciaId, cuerpo.hasta());
+    }
+
+    /** Borra una ausencia que empieza hoy o más adelante. Una que ya empezó da 409: se termina con el PATCH. */
+    @DeleteMapping("/{id}/ausencias/{ausenciaId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('empleado.gestionar')")
+    public void borrarAusencia(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
+            @PathVariable("ausenciaId") Long ausenciaId) {
+        empleados.borrarAusencia(usuario, id, ausenciaId);
     }
 }

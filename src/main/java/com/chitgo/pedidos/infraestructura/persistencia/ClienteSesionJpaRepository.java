@@ -17,4 +17,7 @@ interface ClienteSesionJpaRepository extends JpaRepository<ClienteSesion, Long> 
     @Query("SELECT s.tokenSesion FROM ClienteSesion s JOIN s.cuenta c "
             + "WHERE s.localId = :localId AND c.estado <> :cerrada ORDER BY s.id")
     List<String> tokensDelLocalSinCuentaEn(@Param("localId") Long localId, @Param("cerrada") EstadoCuenta cerrada);
+
+    @Query("SELECT s.tokenSesion FROM ClienteSesion s WHERE s.cuenta.id = :cuentaId ORDER BY s.id")
+    List<String> tokensDeLaCuenta(@Param("cuentaId") Long cuentaId);
 }

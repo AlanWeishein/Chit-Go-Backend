@@ -152,6 +152,7 @@ class EmpleadosSeguridadHttpTest extends EmpleadosHttpBase {
                 .content(cuerpo(Map.of("tipo", "FRANCO", "desde", hoy().toString()))));
         rutas.add(patch(ruta + "/ausencias/1").contentType(json)
                 .content(cuerpo(Map.of("hasta", hoy().toString()))));
+        rutas.add(delete(ruta + "/ausencias/1"));
         return rutas;
     }
 

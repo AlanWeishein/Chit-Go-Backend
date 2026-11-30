@@ -38,6 +38,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,8 +48,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -56,6 +59,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.chitgo.compartido.dominio.RelojDePrueba;
 import com.chitgo.pedidos.dominio.Cuenta;
 import com.chitgo.pedidos.dominio.EstadoCuenta;
+import com.chitgo.pedidos.dominio.EventoTiempoReal;
+import com.chitgo.pedidos.dominio.TipoEvento;
 import com.chitgo.pedidos.dominio.puertos.CuentaRepository;
 import com.chitgo.usuarios.dominio.puertos.EmisorDeHabilitaciones;
 import com.chitgo.usuarios.infraestructura.seguridad.CookieDeDispositivo;
@@ -69,7 +74,8 @@ import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
  * cierres solo chocan con dos commits de verdad. Cada test borra lo que dejó.
  *
  * <p>Dos pasos van por SQL porque el back todavía no los tiene: servir un pedido (HU-05, de German) y pedir la
- * cuenta (el cliente). Lo que viaja por el WebSocket no se mira acá: lo cubre CerrarCuentaServiceTest.
+ * cuenta (el cliente). Lo que viaja por el WebSocket lo cubre CerrarCuentaServiceTest; acá solo se mira a qué
+ * celulares les llega el cierre (ST-41), en el SimpMessagingTemplate espiado, como en MesaSinMozoTest.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -189,8 +195,15 @@ class CierreDeCuentaTest {
     private record Mesa(String tokenSesion, Long cuentaId) {
     }
 
+    /** Un envío a la cola de un celular: a qué sesión, a qué destino y qué llevaba. */
+    private record AlCliente(String tokenSesion, String destino, EventoTiempoReal evento) {
+    }
+
     @Autowired
     private MockMvc mvc;
+
+    @MockitoSpyBean
+    private SimpMessagingTemplate plantilla;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -344,6 +357,40 @@ class CierreDeCuentaTest {
         assertThat(jdbc.queryForObject("SELECT estado FROM cuenta WHERE id = ?", String.class, nuevo.cuentaId()))
                 .isEqualTo("ABIERTA");
         assertThat(estadoDeCuenta(a.cuentaId())).isEqualTo("CERRADA");
+    }
+
+    // --- El aviso al cliente (ST-41)
+
+    @Test
+    void CF_02_09_elCierreLeLlegaACadaCelularDeLaCuentaYANingunoDeOtra() throws Exception {
+        // A abre la mesa 1 y B entra a leer; C abre la mesa 2, con otra cuenta.
+        Mesa a = abrirMesa(MESA_1_ESQUINA);
+        Mesa b = sumarseALaMesa(MESA_1_ESQUINA);
+        Mesa c = abrirMesa(MESA_2_ESQUINA);
+        assertThat(b.cuentaId()).isEqualTo(a.cuentaId());
+        Cookie carla = sesionDe("Carla", "2468");
+
+        // El 409 de la confirmación no cierra nada, así que no avisa.
+        cerrar(carla, a.cuentaId(), null).andExpect(status().isConflict());
+        assertThat(cierresAlCliente()).isEmpty();
+
+        cerrar(carla, a.cuentaId(), "{\"confirmar\": true}").andExpect(status().isOk());
+
+        assertThat(cierresAlCliente()).extracting(AlCliente::tokenSesion)
+                .containsExactlyInAnyOrder(a.tokenSesion(), b.tokenSesion())
+                .doesNotContain(c.tokenSesion());
+        assertThat(cierresAlCliente()).allSatisfy(envio -> {
+            assertThat(envio.destino()).isEqualTo("/queue/pedido");
+            assertThat(envio.evento().cuentaId()).isEqualTo(a.cuentaId());
+            assertThat(envio.evento().estado()).isEqualTo("CERRADA");
+            assertThat(envio.evento().pedidoId()).isNull();
+        });
+
+        // Un celular nuevo en la mesa 1 abre otra cuenta: su cierre le llega solo a él, no a A ni a B.
+        Mesa d = abrirMesa(MESA_1_ESQUINA);
+        Mockito.clearInvocations(plantilla);
+        cerrar(carla, d.cuentaId(), "{\"confirmar\": true}").andExpect(status().isOk());
+        assertThat(cierresAlCliente()).extracting(AlCliente::tokenSesion).containsExactly(d.tokenSesion());
     }
 
     // --- La confirmación
@@ -627,11 +674,20 @@ class CierreDeCuentaTest {
 
     /** El celular escanea el QR de una mesa libre y abre la cuenta: queda como iniciador. */
     private Mesa abrirMesa(String tokenQr) throws Exception {
+        return escanear(tokenQr, true);
+    }
+
+    /** Otro celular escanea el QR de una mesa con la cuenta abierta: entra a la misma cuenta, en modo lectura. */
+    private Mesa sumarseALaMesa(String tokenQr) throws Exception {
+        return escanear(tokenQr, false);
+    }
+
+    private Mesa escanear(String tokenQr, boolean iniciador) throws Exception {
         Cookie xsrf = xsrf();
         String respuesta = mvc.perform(post("/api/v1/public/mesas/" + tokenQr + "/sesiones").cookie(xsrf)
                         .header("X-XSRF-TOKEN", xsrf.getValue()))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.esIniciador").value(true))
+                .andExpect(jsonPath("$.esIniciador").value(iniciador))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String tokenSesion = JsonPath.read(respuesta, "$.tokenSesion");
         Long cuentaId = jdbc.queryForObject("SELECT cuenta_id FROM cliente_sesion WHERE token_sesion = ?", Long.class,
@@ -670,6 +726,15 @@ class CierreDeCuentaTest {
 
     private Renglon milanesas(int cantidad) {
         return new Renglon(plato("Milanesa napolitana", "La Esquina"), cantidad);
+    }
+
+    /** Los CUENTA_CERRADA que salieron a la cola de algún celular por el SimpMessagingTemplate, en orden. */
+    private List<AlCliente> cierresAlCliente() {
+        return Mockito.mockingDetails(plantilla).getInvocations().stream()
+                .filter(i -> i.getMethod().getName().equals("convertAndSendToUser") && i.getArguments().length == 3)
+                .filter(i -> i.getArgument(2) instanceof EventoTiempoReal e && e.tipo() == TipoEvento.CUENTA_CERRADA)
+                .map(i -> new AlCliente(i.getArgument(0), i.getArgument(1), i.getArgument(2)))
+                .toList();
     }
 
     // --- Ayudas: el personal

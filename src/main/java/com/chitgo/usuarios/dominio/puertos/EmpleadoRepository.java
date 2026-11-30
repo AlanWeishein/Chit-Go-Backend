@@ -43,4 +43,6 @@ public interface EmpleadoRepository {
 
     /** La ausencia, si es de ese empleado y de ese local. */
     Optional<Ausencia> buscarAusencia(Long ausenciaId, Long empleadoId, Long localId);
+
+    void borrarAusencia(Ausencia ausencia);
 }

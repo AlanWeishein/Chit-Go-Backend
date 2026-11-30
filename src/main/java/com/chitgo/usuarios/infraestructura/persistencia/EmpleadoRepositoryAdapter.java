@@ -86,4 +86,9 @@ class EmpleadoRepositoryAdapter implements EmpleadoRepository {
     public Optional<Ausencia> buscarAusencia(Long ausenciaId, Long empleadoId, Long localId) {
         return ausencias.buscar(ausenciaId, empleadoId, localId);
     }
+
+    @Override
+    public void borrarAusencia(Ausencia ausencia) {
+        ausencias.delete(ausencia);
+    }
 }

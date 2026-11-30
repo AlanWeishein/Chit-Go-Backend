@@ -15,12 +15,14 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
+import com.chitgo.compartido.dominio.ReglaDeNegocioException;
 import com.chitgo.compartido.dominio.SolicitudInvalidaException;
 
 /**
  * Vacaciones, franco o baja temporal, aplicada encima del Turno. {@code desde} y {@code hasta} son días del local
- * y los dos cuentan: el día siguiente a {@code hasta} vuelve. Sin {@code hasta}, no tiene fecha de vuelta. No se
- * borra: terminarla es ponerle {@code hasta}, así queda de cuándo a cuándo faltó.
+ * y los dos cuentan: el día siguiente a {@code hasta} vuelve. Sin {@code hasta}, no tiene fecha de vuelta. Una que
+ * ya empezó no se borra: terminarla es ponerle {@code hasta}, así queda de cuándo a cuándo faltó. Una que empieza
+ * hoy o más adelante sí se puede borrar (ST-41).
  */
 @Entity
 @Table(name = "ausencia")
@@ -116,6 +118,18 @@ public class Ausencia {
         }
         this.hasta = hasta;
         return true;
+    }
+
+    /**
+     * Para borrarla: una que empieza hoy todavía se puede borrar.
+     *
+     * @param hoy el día del local
+     * @throws ReglaDeNegocioException (409) si empezó antes de {@code hoy}
+     */
+    public void exigirQueNoEmpezo(LocalDate hoy) {
+        if (desde.isBefore(hoy)) {
+            throw new ReglaDeNegocioException("La ausencia ya empezó: se termina, no se borra");
+        }
     }
 
     private static void verificarFin(LocalDate desde, LocalDate hasta) {

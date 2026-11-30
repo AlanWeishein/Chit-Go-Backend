@@ -28,6 +28,7 @@ import com.chitgo.pedidos.dominio.OrigenDeCancelacion;
 import com.chitgo.pedidos.dominio.Pedido;
 import com.chitgo.pedidos.dominio.Ticket;
 import com.chitgo.pedidos.dominio.TipoEvento;
+import com.chitgo.pedidos.dominio.puertos.ClienteSesionRepository;
 import com.chitgo.pedidos.dominio.puertos.CuentaRepository;
 import com.chitgo.pedidos.dominio.puertos.PedidoRepository;
 import com.chitgo.pedidos.dominio.puertos.PublicadorDeEventos;
@@ -51,6 +52,7 @@ public class CerrarCuentaService {
     private final CuentaRepository cuentas;
     private final PedidoRepository pedidos;
     private final TicketRepository tickets;
+    private final ClienteSesionRepository sesiones;
     private final ArmadorDePedidos armador;
     private final ArmadorDeTicket armadorDeTicket;
     private final PublicadorDeEventos eventos;
@@ -58,11 +60,12 @@ public class CerrarCuentaService {
     private final Reloj reloj;
 
     public CerrarCuentaService(CuentaRepository cuentas, PedidoRepository pedidos, TicketRepository tickets,
-            ArmadorDePedidos armador, ArmadorDeTicket armadorDeTicket, PublicadorDeEventos eventos, Auditor auditor,
-            Reloj reloj) {
+            ClienteSesionRepository sesiones, ArmadorDePedidos armador, ArmadorDeTicket armadorDeTicket,
+            PublicadorDeEventos eventos, Auditor auditor, Reloj reloj) {
         this.cuentas = cuentas;
         this.pedidos = pedidos;
         this.tickets = tickets;
+        this.sesiones = sesiones;
         this.armador = armador;
         this.armadorDeTicket = armadorDeTicket;
         this.eventos = eventos;
@@ -158,7 +161,12 @@ public class CerrarCuentaService {
                 .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
-    /** Cada pedido cancelado sale de cocina, de caja y de la pantalla; la cuenta, de caja y de los mozos (29/10). */
+    /**
+     * Cada pedido cancelado sale de cocina, de caja y de la pantalla; la cuenta, de caja y de los mozos (29/10). El
+     * cierre también le llega a cada sesión de la cuenta, anfitrión o lector, después de sus cancelados: su carta
+     * pasa a modo lectura (ST-41). Los tokens se leen en esta transacción: un celular que escanea en el mismo
+     * instante puede quedar afuera, y se entera por el 409 al enviar.
+     */
     private void publicar(Long localId, Cuenta cuenta, List<Pedido> cancelados, Instant ahora) {
         Long mesaId = cuenta.getMesa().getId();
         String cancelado = EstadoPedido.CANCELADO.name();
@@ -175,6 +183,9 @@ public class CerrarCuentaService {
                 EstadoCuenta.CERRADA.name(), ahora);
         eventos.aCaja(localId, cerrada);
         eventos.aMozos(localId, cerrada);
+        for (String token : sesiones.tokensDeLaCuenta(cuenta.getId())) {
+            eventos.aCliente(token, cerrada);
+        }
     }
 
     /** El Gerente/Dueño no tiene local fijo y no opera la caja. */
