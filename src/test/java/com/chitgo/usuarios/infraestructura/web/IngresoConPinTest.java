@@ -64,13 +64,23 @@ class IngresoConPinTest {
 
     @Test
     void laListaTraeSoloLosQueEntranConPin() throws Exception {
-        // CP-10-08: sin el Admin ni el Gerente/Dueño, ordenados por nombre y solo con id y nombre.
+        // CP-10-08: sin el Admin ni el Gerente/Dueño, ordenados por nombre y solo con id, nombre y si le pide la
+        // contraseña.
         mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombreLocal").value("La Esquina"))
                 .andExpect(jsonPath("$.usuarios[*].nombre").value(contains("Ana", "Carla", "Hugo", "Juan")))
                 .andExpect(jsonPath("$.usuarios[0].id").value(idDe("Ana", "La Esquina")))
-                .andExpect(jsonPath("$.usuarios[0].*", hasSize(2)));
+                .andExpect(jsonPath("$.usuarios[0].*", hasSize(3)));
+    }
+
+    @Test
+    void laListaDiceQuienEsMozo() throws Exception {
+        // ST-37: el front manda directo a usuario y contraseña solo a los mozos. Caja y Cocina van al PIN.
+        mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuarios[*].nombre").value(contains("Ana", "Carla", "Hugo", "Juan")))
+                .andExpect(jsonPath("$.usuarios[*].pideContrasena").value(contains(true, false, false, true)));
     }
 
     @Test

@@ -46,7 +46,7 @@ public class ConsultarStaffService {
                 .orElseThrow(() -> new NoEncontradoException(QR_INVALIDO));
         List<UsuarioDeStaffDto> lista = usuarios
                 .listarParaElLogin(local.getId(), Rol.CODIGOS_CON_PIN, DiaDelLocal.hoy(reloj, reglas)).stream()
-                .map(u -> new UsuarioDeStaffDto(u.getId(), u.getNombre()))
+                .map(u -> new UsuarioDeStaffDto(u.getId(), u.getNombre(), u.getRol().esMozo()))
                 .toList();
         return new StaffDto(local.getNombre(), lista);
     }

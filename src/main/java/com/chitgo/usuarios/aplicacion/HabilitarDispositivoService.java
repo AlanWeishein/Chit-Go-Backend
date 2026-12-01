@@ -8,8 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.chitgo.compartido.aplicacion.ReglasDelNegocio;
 import com.chitgo.compartido.dominio.NoEncontradoException;
 import com.chitgo.compartido.dominio.Reloj;
-import com.chitgo.usuarios.aplicacion.dto.DispositivoDto;
-import com.chitgo.usuarios.dominio.DispositivoHabilitado;
 import com.chitgo.usuarios.dominio.Local;
 import com.chitgo.usuarios.dominio.Usuario;
 import com.chitgo.usuarios.dominio.UsuarioBloqueadoException;
@@ -20,9 +18,9 @@ import com.chitgo.usuarios.dominio.puertos.LocalRepository;
 import com.chitgo.usuarios.dominio.puertos.UsuarioRepository;
 
 /**
- * Usuario y contraseña del mozo, la primera vez y cada 7 días (RF-13, P-32). No abre la sesión: habilita el
- * dispositivo para que después entre con el PIN. Los fallos suman intentos y bloquean a los 5 (RNF-07), con el
- * mismo contador que el PIN.
+ * Usuario y contraseña del mozo, la primera vez y cada 7 días (RF-13, P-32). Habilita el dispositivo, para que
+ * los próximos días entre con el PIN, y abre la sesión: el día que pone la contraseña no le pide el PIN (ST-37).
+ * Los fallos suman intentos y bloquean a los 5 (RNF-07), con el mismo contador que el PIN.
  */
 @Service
 public class HabilitarDispositivoService {
@@ -31,6 +29,7 @@ public class HabilitarDispositivoService {
     private final UsuarioRepository usuarios;
     private final CodificadorDeClaves codificador;
     private final EmisorDeHabilitaciones emisor;
+    private final AperturaDeSesion apertura;
     private final Reloj reloj;
     private final ReglasDelNegocio reglas;
 
@@ -38,11 +37,12 @@ public class HabilitarDispositivoService {
     private final String hashDeRelleno;
 
     HabilitarDispositivoService(LocalRepository locales, UsuarioRepository usuarios, CodificadorDeClaves codificador,
-            EmisorDeHabilitaciones emisor, Reloj reloj, ReglasDelNegocio reglas) {
+            EmisorDeHabilitaciones emisor, AperturaDeSesion apertura, Reloj reloj, ReglasDelNegocio reglas) {
         this.locales = locales;
         this.usuarios = usuarios;
         this.codificador = codificador;
         this.emisor = emisor;
+        this.apertura = apertura;
         this.reloj = reloj;
         this.reglas = reglas;
         this.hashDeRelleno = codificador.hashear(UUID.randomUUID().toString());
@@ -57,7 +57,7 @@ public class HabilitarDispositivoService {
      *                                                ausencia que cubre hoy, o si la contraseña no coincide, esté
      *                                                bloqueado o no
      * @throws UsuarioBloqueadoException              si está bloqueado y la contraseña es la correcta (CP-10-12):
-     *                                                no deja la cookie de dispositivo
+     *                                                no deja ninguna de las dos cookies
      */
     @Transactional(noRollbackFor = UsuarioOContrasenaIncorrectosException.class)
     public ResultadoDeHabilitacion habilitar(String tokenStaff, String nombreUsuario, String password) {
@@ -90,11 +90,6 @@ public class HabilitarDispositivoService {
             throw new UsuarioOContrasenaIncorrectosException();
         }
         usuario.registrarIngreso();
-
-        String token = emisor.emitir(usuario.getId());
-        // El vencimiento tal como quedó en el token, el mismo que va a dar /auth/dispositivo.
-        DispositivoHabilitado habilitado = emisor.leer(token);
-        return new ResultadoDeHabilitacion(token,
-                new DispositivoDto(usuario.getId(), usuario.getNombre(), habilitado.venceEn()));
+        return new ResultadoDeHabilitacion(emisor.emitir(usuario.getId()), apertura.abrir(usuario, local));
     }
 }
