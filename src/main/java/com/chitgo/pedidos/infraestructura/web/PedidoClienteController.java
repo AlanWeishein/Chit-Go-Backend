@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chitgo.pedidos.aplicacion.CancelarPedidoService;
 import com.chitgo.pedidos.aplicacion.ConsultarEstadoDeSesionService;
 import com.chitgo.pedidos.aplicacion.EnviarPedidoService;
+import com.chitgo.pedidos.aplicacion.SalirDeLaMesaService;
 import com.chitgo.pedidos.aplicacion.dto.EstadoDeSesionDto;
 import com.chitgo.pedidos.aplicacion.dto.ItemSolicitado;
 import com.chitgo.pedidos.aplicacion.dto.PedidoDto;
@@ -31,12 +33,14 @@ public class PedidoClienteController {
     private final EnviarPedidoService enviarPedido;
     private final CancelarPedidoService cancelarPedido;
     private final ConsultarEstadoDeSesionService consultarEstado;
+    private final SalirDeLaMesaService salirDeLaMesa;
 
     public PedidoClienteController(EnviarPedidoService enviarPedido, CancelarPedidoService cancelarPedido,
-            ConsultarEstadoDeSesionService consultarEstado) {
+            ConsultarEstadoDeSesionService consultarEstado, SalirDeLaMesaService salirDeLaMesa) {
         this.enviarPedido = enviarPedido;
         this.cancelarPedido = cancelarPedido;
         this.consultarEstado = consultarEstado;
+        this.salirDeLaMesa = salirDeLaMesa;
     }
 
     /** 201 si se creó, 200 si era un reintento y se devuelve el pedido que ya existía (RNF-09). */
@@ -55,6 +59,13 @@ public class PedidoClienteController {
     public PedidoDto cancelar(@RequestHeader(value = TOKEN, required = false) String tokenSesion,
             @PathVariable("id") Long id) {
         return cancelarPedido.cancelar(tokenSesion, id);
+    }
+
+    /** "Me voy": el anfitrión le pasa la mesa a otra sesión conectada de la cuenta (ST-36). */
+    @PostMapping("/sesion/salir")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void salir(@RequestHeader(value = TOKEN, required = false) String tokenSesion) {
+        salirDeLaMesa.salir(tokenSesion);
     }
 
     /** El estado completo y actual, para reconectar sin repetir eventos. */

@@ -12,6 +12,7 @@ public enum TipoEvento {
     // Mozo y alertas
     AVISO_CREADO, AVISO_ATENDIDO, CUENTA_SOLICITADA, PEDIDO_LISTO, MESA_SIN_MOZO,
     // Cliente
+    CAMBIO_DE_ANFITRION, // el anfitrión se fue y el rol pasó a otra sesión: cada celular vuelve a pedir su estado (ST-36)
     APROBADO, RECHAZADO, EN_PREPARACION, LISTO, SERVIDO, CANCELADO, PLATO_BAJA,
     PLATO_DISPONIBLE // un plato apagado volvió a la carta (HU-09, 29/10)
 }

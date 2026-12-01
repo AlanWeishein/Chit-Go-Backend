@@ -34,6 +34,11 @@ class ClienteSesionRepositoryAdapter implements ClienteSesionRepository {
     }
 
     @Override
+    public List<ClienteSesion> listarDeLaCuenta(Long cuentaId) {
+        return jpa.listarDeLaCuenta(cuentaId);
+    }
+
+    @Override
     public List<String> tokensDeLaCuenta(Long cuentaId) {
         return jpa.tokensDeLaCuenta(cuentaId);
     }
