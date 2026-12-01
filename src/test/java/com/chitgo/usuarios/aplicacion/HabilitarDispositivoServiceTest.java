@@ -30,7 +30,8 @@ import com.chitgo.usuarios.dominio.puertos.LocalRepository;
 import com.chitgo.usuarios.dominio.puertos.UsuarioRepository;
 
 /**
- * El mozo bloqueado en POST /auth/mozo/login (CP-10-12), con mocks: 423 solo con la contraseña correcta (B',
+ * El mozo bloqueado en POST /auth/mozo/login (CP-10-12), con mocks: ni habilita el dispositivo ni abre la
+ * sesión, y da 423 solo con la contraseña correcta (B',
  * decidido el 20/10, punto 4). Que tarde lo mismo (CP-11-04) se mira por lo que hace: en los tres casos se verifica
  * una contraseña contra un hash, que es lo que cuesta. Medir milisegundos en un test daría resultados inestables.
  */
@@ -45,6 +46,7 @@ class HabilitarDispositivoServiceTest {
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final CodificadorDeClaves codificador = mock(CodificadorDeClaves.class);
     private final EmisorDeHabilitaciones emisor = mock(EmisorDeHabilitaciones.class);
+    private final AperturaDeSesion apertura = mock(AperturaDeSesion.class);
     private final RelojDePrueba reloj = new RelojDePrueba(AHORA);
 
     private Usuario juan;
@@ -62,7 +64,8 @@ class HabilitarDispositivoServiceTest {
         when(usuarios.buscarPorNombreDeUsuarioParaIngreso(1L, "juan")).thenReturn(Optional.of(juan));
         when(codificador.hashear(anyString())).thenReturn("relleno");
         when(codificador.verificar(CORRECTA, "hashPass")).thenReturn(true);
-        servicio = new HabilitarDispositivoService(locales, usuarios, codificador, emisor, reloj, ReglasDePrueba.DE_HOY);
+        servicio = new HabilitarDispositivoService(locales, usuarios, codificador, emisor, apertura, reloj,
+                ReglasDePrueba.DE_HOY);
     }
 
     @Test
@@ -71,7 +74,9 @@ class HabilitarDispositivoServiceTest {
                 () -> servicio.habilitar(TOKEN, "juan", CORRECTA));
 
         assertEquals("Tu usuario está bloqueado. Pedile al Admin que te blanquee el PIN.", e.getMessage());
+        // Ni el dispositivo ni la sesión.
         verify(emisor, never()).emitir(any());
+        verify(apertura, never()).abrir(any(), any());
         // Sigue bloqueado: el 423 no es un ingreso.
         assertEquals(ReglasDePrueba.DE_HOY.intentosParaBloquear(), juan.getIntentosFallidos());
         assertEquals(Usuario.BLOQUEO_SIN_VENCIMIENTO, juan.getBloqueadoHasta());
@@ -83,6 +88,7 @@ class HabilitarDispositivoServiceTest {
                 () -> servicio.habilitar(TOKEN, "juan", INCORRECTA));
 
         verify(emisor, never()).emitir(any());
+        verify(apertura, never()).abrir(any(), any());
         assertEquals(ReglasDePrueba.DE_HOY.intentosParaBloquear(), juan.getIntentosFallidos());
     }
 

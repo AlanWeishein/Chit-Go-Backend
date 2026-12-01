@@ -33,10 +33,13 @@ interface UsuarioJpaRepository extends JpaRepository<Usuario, Long> {
     boolean existeNombreDeUsuario(@Param("localId") Long localId, @Param("nombreUsuario") String nombreUsuario,
             @Param("excluirId") Long excluirId);
 
-    /** Una sola consulta: la ausencia va en un NOT EXISTS, no una por usuario. */
+    /**
+     * Una sola consulta: la ausencia va en un NOT EXISTS, no una por usuario, y el rol viene con el usuario,
+     * porque la lista dice quién es mozo (ST-37) y si no sería una consulta más por cada rol.
+     */
     @Query("""
-            SELECT u FROM Usuario u
-            WHERE u.localId = :localId AND u.activo = TRUE AND u.rol.codigo IN :codigos
+            SELECT u FROM Usuario u JOIN FETCH u.rol r
+            WHERE u.localId = :localId AND u.activo = TRUE AND r.codigo IN :codigos
               AND NOT EXISTS (SELECT a.id FROM Ausencia a WHERE a.empleado.usuario = u AND a.localId = :localId
                               AND a.desde <= :hoy AND (a.hasta IS NULL OR a.hasta >= :hoy))
             ORDER BY u.nombre ASC, u.id ASC

@@ -133,8 +133,9 @@ class LoginConAusenciaYContrasenaProvisoriaTest {
         when(usuarios.tieneAusenciaVigente(10L, 1L, HOY_EN_EL_LOCAL)).thenReturn(true);
         when(codificador.hashear(anyString())).thenReturn("relleno");
         EmisorDeHabilitaciones emisor = mock(EmisorDeHabilitaciones.class);
+        AperturaDeSesion apertura = mock(AperturaDeSesion.class);
         HabilitarDispositivoService servicio = new HabilitarDispositivoService(locales, usuarios, codificador, emisor,
-                reloj, ReglasDePrueba.DE_HOY);
+                apertura, reloj, ReglasDePrueba.DE_HOY);
 
         assertThrows(UsuarioOContrasenaIncorrectosException.class,
                 () -> servicio.habilitar(TOKEN, "juan", "Chitgo2026!"));
@@ -144,6 +145,7 @@ class LoginConAusenciaYContrasenaProvisoriaTest {
         verify(codificador, never()).verificar("Chitgo2026!", "hashPass");
         assertEquals(0, juan.getIntentosFallidos());
         verify(emisor, never()).emitir(any());
+        verify(apertura, never()).abrir(any(), any());
     }
 
     // --- POST /auth/credencial

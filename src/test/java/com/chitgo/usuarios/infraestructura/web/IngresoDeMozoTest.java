@@ -1,9 +1,12 @@
 package com.chitgo.usuarios.infraestructura.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.containsStringIgnoringCase;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -29,6 +32,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -40,8 +44,8 @@ import com.chitgo.usuarios.infraestructura.seguridad.CookieDeDispositivo;
 import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
 
 /**
- * Usuario y contraseña del mozo cada 7 días (RF-13, CP-10-11): POST /auth/mozo/login, la cookie de dispositivo
- * en /auth/pin y GET /auth/dispositivo. Contra el MySQL del Compose y la seed, sin {@code @Transactional}, por
+ * Usuario y contraseña del mozo cada 7 días (RF-13, CP-10-11): POST /auth/mozo/login, que desde la ST-37 también
+ * abre la sesión, la cookie de dispositivo en /auth/pin y GET /auth/dispositivo. Contra el MySQL del Compose y la seed, sin {@code @Transactional}, por
  * lo mismo que IngresoConPinTest. El reloj es de prueba para llegar a los 7 días sin esperar: solo avanza, así
  * que cada test compara contra la hora en la que está.
  */
@@ -86,28 +90,77 @@ class IngresoDeMozoTest {
     void dejarLosUsuariosComoEnLaSeed() {
         jdbc.update("UPDATE usuario SET intentos_fallidos = 0, bloqueado_hasta = NULL, activo = TRUE");
         jdbc.update("UPDATE usuario SET nombre_usuario = NULL, hash_password = NULL WHERE nombre = 'Carla'");
+        jdbc.update("UPDATE usuario SET debe_cambiar_credencial = FALSE, contrasena_provisoria = FALSE "
+                + "WHERE nombre = 'Juan'");
     }
 
     // --- POST /auth/mozo/login
 
     @Test
     void juanHabilitaElDispositivoConSuUsuarioYContrasena() throws Exception {
+        // ST-37: deja las dos cookies y devuelve la sesión, lo mismo que /auth/pin.
         Long juan = idDe("Juan", "La Esquina");
 
-        Cookie dispositivo = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
+        MockHttpServletResponse respuesta = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(juan))
                 .andExpect(jsonPath("$.nombre").value("Juan"))
-                .andExpect(jsonPath("$.venceEn").value(reloj.ahora().plus(SIETE_DIAS).toString()))
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Path=/api/v1/auth")))
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("SameSite=Strict")))
-                .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
+                .andExpect(jsonPath("$.rol").value("MOZO"))
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, hasItem(allOf(
+                        startsWith(CookieDeDispositivo.NOMBRE + "="), containsString("Path=/api/v1/auth"),
+                        containsString("SameSite=Strict")))))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, hasItem(allOf(
+                        startsWith(CookieDeSesion.NOMBRE + "="), containsString("Path=/"),
+                        containsString("SameSite=Strict")))))
+                .andReturn().getResponse();
 
+        Cookie dispositivo = respuesta.getCookie(CookieDeDispositivo.NOMBRE);
         assertThat(dispositivo).isNotNull();
         assertThat(dispositivo.isHttpOnly()).isTrue();
         assertThat(dispositivo.getMaxAge()).isEqualTo((int) SIETE_DIAS.toSeconds());
-        // No abre la sesión: después va al PIN.
-        mvc.perform(get("/api/v1/auth/sesion").cookie(dispositivo)).andExpect(status().isUnauthorized());
+        Cookie sesion = respuesta.getCookie(CookieDeSesion.NOMBRE);
+        assertThat(sesion).isNotNull();
+        assertThat(sesion.isHttpOnly()).isTrue();
+        // El T del local, como con el PIN (RNF-14).
+        assertThat(sesion.getMaxAge()).isEqualTo(60 * jdbc.queryForObject(
+                "SELECT minutos_inactividad_sesion FROM local WHERE nombre = 'La Esquina'", Integer.class));
+        // La de dispositivo sigue sirviendo para el PIN de los próximos días.
+        dispositivo(dispositivo).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(juan));
+    }
+
+    @Test
+    void despuesDeLaContrasenaJuanYaTieneSesionSinPasarPorElPin() throws Exception {
+        // ST-37: el día que pone la contraseña no le pide el PIN.
+        Long juan = idDe("Juan", "La Esquina");
+
+        Cookie sesion = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+
+        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(juan))
+                .andExpect(jsonPath("$.rol").value("MOZO"));
+    }
+
+    @Test
+    void conLaContrasenaProvisoriaLaSesionVieneConDebeCambiarCredencial() throws Exception {
+        // Como lo deja el alta de HU-14: entra, y el front lo manda a elegir la contraseña y el PIN.
+        Long juan = idDe("Juan", "La Esquina");
+        jdbc.update("UPDATE usuario SET debe_cambiar_credencial = TRUE, contrasena_provisoria = TRUE WHERE id = ?",
+                juan);
+
+        Cookie sesion = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+                .andExpect(jsonPath("$.contrasenaProvisoria").value(true))
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+
+        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true));
     }
 
     @Test
@@ -211,7 +264,8 @@ class IngresoDeMozoTest {
 
     @Test
     void unMozoBloqueadoSinCookieConLaContrasenaCorrectaVeElBloqueo() throws Exception {
-        // CP-10-12: el 423 sale solo a quien sabe la contraseña. No deja la cookie ni cambia los intentos.
+        // CP-10-12: el 423 sale solo a quien sabe la contraseña. No deja ninguna de las dos cookies ni cambia los
+        // intentos.
         Long juan = idDe("Juan", "La Esquina");
         bloquear(juan);
 
@@ -219,6 +273,8 @@ class IngresoDeMozoTest {
                 .andExpect(status().isLocked())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value(BLOQUEADO))
+                .andExpect(cookie().doesNotExist(CookieDeDispositivo.NOMBRE))
+                .andExpect(cookie().doesNotExist(CookieDeSesion.NOMBRE))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 
         assertThat(intentos(juan)).isEqualTo(5);
@@ -290,6 +346,8 @@ class IngresoDeMozoTest {
         habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
                 .andExpect(status().isLocked())
                 .andExpect(jsonPath("$.detail").value(BLOQUEADO))
+                .andExpect(cookie().doesNotExist(CookieDeDispositivo.NOMBRE))
+                .andExpect(cookie().doesNotExist(CookieDeSesion.NOMBRE))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 
         assertThat(intentos(juan)).isEqualTo(5);

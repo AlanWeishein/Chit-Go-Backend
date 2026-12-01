@@ -69,16 +69,18 @@ public class AutenticacionController {
     }
 
     /**
-     * Usuario y contraseña del mozo (P-32). No abre la sesión: deja la cookie de dispositivo y devuelve el mozo,
-     * para que el front vaya directo a su PIN.
+     * Usuario y contraseña del mozo (P-32). Deja dos cookies: la de dispositivo, para que los próximos 7 días entre
+     * con el PIN, y la de sesión, para que hoy entre sin el PIN (ST-37). Devuelve lo mismo que /auth/pin.
      */
     @PostMapping("/mozo/login")
-    public ResponseEntity<DispositivoDto> mozoLogin(@Valid @RequestBody IngresoDeMozoDto pedido) {
+    public ResponseEntity<SesionDto> mozoLogin(@Valid @RequestBody IngresoDeMozoDto pedido) {
         ResultadoDeHabilitacion resultado = habilitarDispositivo.habilitar(pedido.tokenStaff(),
                 pedido.nombreUsuario(), pedido.password());
+        ResultadoDeIngreso ingreso = resultado.ingreso();
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookieDeDispositivo.crear(resultado.token()).toString())
-                .body(resultado.dispositivo());
+                .header(HttpHeaders.SET_COOKIE, cookieDeDispositivo.crear(resultado.tokenDeDispositivo()).toString())
+                .header(HttpHeaders.SET_COOKIE, cookieDeSesion.crear(ingreso.token(), ingreso.duracion()).toString())
+                .body(ingreso.sesion());
     }
 
     /**
