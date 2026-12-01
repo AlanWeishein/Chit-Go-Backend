@@ -18,8 +18,9 @@ import com.chitgo.menu.aplicacion.dto.PlatoDisponibilidadDto;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 
 /**
- * HU-09, pantallas P-10 (Caja) y P-14 (Admin, también para sacar un plato de la carta). Sin sesión responde 401 y
- * sin el permiso, 403: Cocina no lo tiene (CP-23-07). Sin lógica de negocio.
+ * HU-09, el panel de disponibilidad de Cocina y P-14 (Admin, también para sacar un plato de la carta). Desde la
+ * ST-38 (V11) el permiso es de Cocina y del Admin de respaldo. Sin sesión responde 401 y sin el permiso, 403: Caja ya
+ * no lo tiene (CP-23-07). Sin lógica de negocio.
  */
 @RestController
 @RequestMapping("/api/v1/platos")
@@ -31,7 +32,7 @@ public class DisponibilidadController {
         this.disponibilidad = disponibilidad;
     }
 
-    /** Caja no tiene menu.gestionar y no puede usar GET /admin/platos (propuesto en el chat el 29/10). */
+    /** Cocina no tiene menu.gestionar y no puede usar GET /admin/platos (propuesto en el chat el 29/10 para Caja). */
     @GetMapping
     @PreAuthorize("hasAuthority('plato.cambiar_disponibilidad')")
     public List<PlatoDisponibilidadDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {

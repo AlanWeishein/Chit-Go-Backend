@@ -36,8 +36,9 @@ import com.chitgo.usuarios.infraestructura.seguridad.CookieDeDispositivo;
 import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
 
 /**
- * HU-09 de punta a punta (CP-23-01 a CP-23-08) y CP-25-06 de HU-12. Carla y Hugo entran con el PIN de verdad, el
- * Admin con su email, y los pedidos se arman por el camino del cliente con el QR de una mesa de la seed. Contra el
+ * HU-09 de punta a punta (CP-23-01 a CP-23-08) y CP-25-06 de HU-12. Desde la ST-38 (V11) la disponibilidad es de
+ * Cocina: Hugo apaga los platos y cancela los afectados, y Carla solo aprueba. Carla y Hugo entran con el PIN de
+ * verdad, el Admin con su email, y los pedidos se arman por el camino del cliente con el QR de una mesa de la seed. Contra el
  * MySQL del Compose y R__datos_de_prueba.sql, sin {@code @Transactional}, como AprobacionDePedidosTest: cada test
  * borra lo que dejó y vuelve todos los platos a activos.
  *
@@ -93,11 +94,11 @@ class DisponibilidadDePlatosTest {
     // --- Apagar y prender
 
     @Test
-    void carlaApagaUnPlatoSinPedidosYSaleDelMenu() throws Exception {
+    void hugoApagaUnPlatoSinPedidosYSaleDelMenu() throws Exception {
         // CP-23-01
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
 
-        cambiar(sesionDe("Carla", "2468"), milanesa, false)
+        cambiar(sesionDe("Hugo", "1357"), milanesa, false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.platoId").value(milanesa))
                 .andExpect(jsonPath("$.disponible").value(false))
@@ -109,14 +110,14 @@ class DisponibilidadDePlatosTest {
         assertThat(registro.get("accion")).isEqualTo("CAMBIAR_DISPONIBILIDAD");
         assertThat(registro.get("entidad")).isEqualTo("PLATO");
         assertThat(((Number) registro.get("entidad_id")).longValue()).isEqualTo(milanesa);
-        assertThat(((Number) registro.get("usuario_id")).longValue()).isEqualTo(idDe("Carla"));
+        assertThat(((Number) registro.get("usuario_id")).longValue()).isEqualTo(idDe("Hugo"));
         assertThat(registro.get("antes")).isEqualTo("true");
         assertThat(registro.get("despues")).isEqualTo("false");
     }
 
     @Test
     void elAdminApagaUnPlatoYQuedaEnLaAuditoria() throws Exception {
-        // CP-23-08: el Admin conserva el permiso como respaldo de Caja (06/10).
+        // CP-23-08: el Admin conserva el permiso, ahora como respaldo de Cocina (ST-38, 28/11).
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
 
         cambiar(sesionDelAdmin(), milanesa, false)
@@ -138,11 +139,11 @@ class DisponibilidadDePlatosTest {
     void volverlaADisponibleLaDevuelveAlMenu() throws Exception {
         // CP-23-05
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
-        Cookie carla = sesionDe("Carla", "2468");
-        cambiar(carla, milanesa, false).andExpect(status().isOk());
+        Cookie hugo = sesionDe("Hugo", "1357");
+        cambiar(hugo, milanesa, false).andExpect(status().isOk());
         assertThat(platosDelMenu()).doesNotContain("Milanesa napolitana");
 
-        cambiar(carla, milanesa, true)
+        cambiar(hugo, milanesa, true)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.disponible").value(true))
                 .andExpect(jsonPath("$.afectados").isEmpty());
@@ -157,10 +158,10 @@ class DisponibilidadDePlatosTest {
         // Un doble toque en la tablet (29/10): 200 las dos veces, con los afectados de ahora, y un solo registro.
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
         Long pedido = pedir(abrirMesa(MESA_1_ESQUINA), new Renglon(milanesa, 1));
-        Cookie carla = sesionDe("Carla", "2468");
+        Cookie hugo = sesionDe("Hugo", "1357");
 
         for (int vez = 0; vez < 2; vez++) {
-            assertThat(idsAfectados(cambiar(carla, milanesa, false)
+            assertThat(idsAfectados(cambiar(hugo, milanesa, false)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.disponible").value(false)))).containsExactly(pedido);
         }
@@ -173,11 +174,13 @@ class DisponibilidadDePlatosTest {
 
     @Test
     void apagarDevuelveLosAfectadosConSuMesaEstadoYPlatos() throws Exception {
-        // CP-23-02: Carla ve los tres antes de confirmar y los cancela con la cancelación en lote de German.
+        // CP-23-02: Hugo ve los tres antes de confirmar y los cancela con la cancelación en lote de German. Desde la
+        // ST-38 Cocina tiene pedido.cancelar y usa el mismo endpoint de Caja (30/11).
         PedidosConMilanesa armados = armarPedidosConMilanesa();
         Cookie carla = armados.carla();
+        Cookie hugo = sesionDe("Hugo", "1357");
 
-        String respuesta = cambiar(carla, armados.milanesa(), false)
+        String respuesta = cambiar(hugo, armados.milanesa(), false)
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -193,9 +196,9 @@ class DisponibilidadDePlatosTest {
         assertThat(platosDe(afectados.get(1))).extracting(p -> p.get("nombre")).containsExactly("Milanesa napolitana");
         assertThat(platosDe(afectados.get(2))).extracting(p -> p.get("nombre")).containsExactly("Milanesa napolitana");
 
-        // Acepta cancelar: los ids van tal cual a POST /caja/pedidos/cancelar (German).
+        // Acepta cancelar: los ids van tal cual a POST /caja/pedidos/cancelar (German). Responde 204, no 200.
         List<Long> ids = afectados.stream().map(a -> ((Number) a.get("id")).longValue()).toList();
-        enviar(post("/api/v1/caja/pedidos/cancelar").cookie(carla)
+        enviar(post("/api/v1/caja/pedidos/cancelar").cookie(hugo)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"pedidoIds\": " + ids + "}"))
                 .andExpect(status().isNoContent());
 
@@ -203,7 +206,7 @@ class DisponibilidadDePlatosTest {
             Map<String, Object> fila = jdbc.queryForMap("""
                     SELECT estado, cancelado_por_usuario_id, cancelado_en FROM pedido WHERE id = ?""", id);
             assertThat(fila.get("estado")).isEqualTo("CANCELADO");
-            assertThat(((Number) fila.get("cancelado_por_usuario_id")).longValue()).isEqualTo(idDe("Carla"));
+            assertThat(((Number) fila.get("cancelado_por_usuario_id")).longValue()).isEqualTo(idDe("Hugo"));
             assertThat(fila.get("cancelado_en")).isNotNull();
         }
         // Enteros: el Flan se fue con su pedido. Los ítems quedan como estaban.
@@ -211,19 +214,22 @@ class DisponibilidadDePlatosTest {
                 armados.conFlan())).isEqualTo(2);
         assertThat(estadoDe(armados.soloEnsalada())).isEqualTo("PENDIENTE_APROBACION");
         assertThat(idsEnLaColaDeCaja(carla)).containsExactly(armados.soloEnsalada());
-        assertThat(idsEnCocina(sesionDe("Hugo", "1357"), "enCola")).doesNotContain(armados.aprobado());
-        assertThat(registrosNuevos()).filteredOn(r -> "CANCELAR_PEDIDO".equals(r.get("accion")))
-                .extracting(r -> ((Number) r.get("entidad_id")).longValue())
+        assertThat(idsEnCocina(hugo, "enCola")).doesNotContain(armados.aprobado());
+        List<Map<String, Object>> cancelaciones = registrosNuevos().stream()
+                .filter(r -> "CANCELAR_PEDIDO".equals(r.get("accion"))).toList();
+        assertThat(cancelaciones).extracting(r -> ((Number) r.get("entidad_id")).longValue())
                 .containsExactlyInAnyOrderElementsOf(ids);
+        assertThat(cancelaciones).extracting(r -> ((Number) r.get("usuario_id")).longValue())
+                .containsOnly(idDe("Hugo"));
     }
 
     @Test
     void apagarSinCancelarDejaLosPedidosComoEstaban() throws Exception {
-        // CP-23-03: el mismo armado, y Carla dice que no en el diálogo (el front no manda nada más).
+        // CP-23-03: el mismo armado, y Hugo dice que no en el diálogo (el front no manda nada más).
         PedidosConMilanesa armados = armarPedidosConMilanesa();
         List<Map<String, Object>> itemsAntes = itemsDeLaPrueba();
 
-        cambiar(armados.carla(), armados.milanesa(), false)
+        cambiar(sesionDe("Hugo", "1357"), armados.milanesa(), false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.afectados.length()").value(3));
 
@@ -249,7 +255,7 @@ class DisponibilidadDePlatosTest {
         aprobar(carla, pedido);
         cocina(hugo, pedido, "en-preparacion");
 
-        cambiar(carla, milanesa, false)
+        cambiar(hugo, milanesa, false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.afectados").isEmpty());
 
@@ -277,7 +283,7 @@ class DisponibilidadDePlatosTest {
         Long aprobado = pedir(mesa2, new Renglon(milanesa, 1));
         aprobar(carla, aprobado);
 
-        cambiar(carla, milanesa, false).andExpect(status().isOk());
+        cambiar(hugo, milanesa, false).andExpect(status().isOk());
 
         mvc.perform(get("/api/v1/caja/cuentas/" + mesa1.cuentaId() + "/ticket").cookie(carla))
                 .andExpect(status().isOk())
@@ -322,16 +328,16 @@ class DisponibilidadDePlatosTest {
         assertThat(((Number) unicoRegistro().get("usuario_id")).longValue()).isEqualTo(idDelAdmin());
     }
 
-    // --- Quién puede y la lista de Caja
+    // --- Quién puede y la lista de Cocina
 
     @Test
-    void cocinaNoPuedeCambiarLaDisponibilidad() throws Exception {
-        // CP-23-07: Hugo manda el PATCH directo, sin pasar por ninguna pantalla.
+    void cajaNoPuedeCambiarLaDisponibilidad() throws Exception {
+        // CP-23-07, dado vuelta en la ST-38: Carla manda el PATCH directo, sin pasar por ninguna pantalla.
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
-        Cookie hugo = sesionDe("Hugo", "1357");
+        Cookie carla = sesionDe("Carla", "2468");
 
-        sinPermiso(cambiar(hugo, milanesa, false));
-        sinPermiso(mvc.perform(get(PLATOS).cookie(hugo)));
+        sinPermiso(cambiar(carla, milanesa, false));
+        sinPermiso(mvc.perform(get(PLATOS).cookie(carla)));
         mvc.perform(get(PLATOS)).andExpect(status().isUnauthorized());
 
         assertThat(activo(milanesa)).isTrue();
@@ -339,17 +345,32 @@ class DisponibilidadDePlatosTest {
     }
 
     @Test
+    void cocinaNoPuedeAprobarNiRechazar() throws Exception {
+        // ST-38: con pedido.cancelar Cocina cancela, pero aprobar y rechazar siguen siendo de Caja.
+        Long pedido = pedir(abrirMesa(MESA_1_ESQUINA), new Renglon(plato("Milanesa napolitana", "La Esquina"), 1));
+        Cookie hugo = sesionDe("Hugo", "1357");
+
+        sinPermiso(enviar(post("/api/v1/caja/pedidos/" + pedido + "/aprobar").cookie(hugo)));
+        sinPermiso(enviar(post("/api/v1/caja/pedidos/" + pedido + "/rechazar").cookie(hugo)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"MESA_NO_OCUPADA\"}")));
+        sinPermiso(mvc.perform(get("/api/v1/caja/pedidos").cookie(hugo)));
+
+        assertThat(estadoDe(pedido)).isEqualTo("PENDIENTE_APROBACION");
+        assertThat(registrosNuevos()).isEmpty();
+    }
+
+    @Test
     void unPlatoDeElPuertoDa404ComoSiNoExistiera() throws Exception {
         // RNF-10: la misma respuesta que un id que no existe.
         Long pizza = plato("Pizza muzzarella", "El Puerto");
-        Cookie carla = sesionDe("Carla", "2468");
+        Cookie hugo = sesionDe("Hugo", "1357");
 
-        String deOtroLocal = cambiar(carla, pizza, false)
+        String deOtroLocal = cambiar(hugo, pizza, false)
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("El plato no existe"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        String queNoExiste = cambiar(carla, 999_999L, false)
+        String queNoExiste = cambiar(hugo, 999_999L, false)
                 .andExpect(status().isNotFound())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -360,12 +381,12 @@ class DisponibilidadDePlatosTest {
     }
 
     @Test
-    void laListaDeCajaTraeLosPlatosDeLaEsquinaConElApagado() throws Exception {
-        // P-10: la seed tiene tres platos en La Esquina; la Pizza es de El Puerto.
-        Cookie carla = sesionDe("Carla", "2468");
-        cambiar(carla, plato("Milanesa napolitana", "La Esquina"), false).andExpect(status().isOk());
+    void laListaDeCocinaTraeLosPlatosDeLaEsquinaConElApagado() throws Exception {
+        // P-10, ahora en el panel de Cocina: la seed tiene tres platos en La Esquina; la Pizza es de El Puerto.
+        Cookie hugo = sesionDe("Hugo", "1357");
+        cambiar(hugo, plato("Milanesa napolitana", "La Esquina"), false).andExpect(status().isOk());
 
-        String respuesta = mvc.perform(get(PLATOS).cookie(carla))
+        String respuesta = mvc.perform(get(PLATOS).cookie(hugo))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -380,7 +401,7 @@ class DisponibilidadDePlatosTest {
     void cambiarSinElHeaderDeCsrfDa403() throws Exception {
         Long milanesa = plato("Milanesa napolitana", "La Esquina");
 
-        mvc.perform(patch(PLATOS + "/" + milanesa + "/disponibilidad").cookie(sesionDe("Carla", "2468"), xsrf())
+        mvc.perform(patch(PLATOS + "/" + milanesa + "/disponibilidad").cookie(sesionDe("Hugo", "1357"), xsrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"disponible\": false}"))
                 .andExpect(status().isForbidden());
 

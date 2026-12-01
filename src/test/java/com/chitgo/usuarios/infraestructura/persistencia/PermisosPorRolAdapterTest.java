@@ -10,8 +10,9 @@ import org.springframework.test.context.ActiveProfiles;
 import com.chitgo.usuarios.dominio.puertos.PermisosPorRol;
 
 /**
- * Los permisos que el adaptador leyó al arrancar, contra los de V2__roles_y_permisos.sql en el MySQL del Compose.
- * Con el perfil dev, como GrafoCompletoPersistenciaTest, porque con la seed aplicada Flyway no valida sin db/dev.
+ * Los permisos que el adaptador leyó al arrancar, contra los de V2__roles_y_permisos.sql con lo que cambió
+ * V11__disponibilidad_a_cocina.sql (ST-38), en el MySQL del Compose. Los totales del comentario de la V2 quedaron
+ * viejos: valen los de acá. Con el perfil dev, como GrafoCompletoPersistenciaTest, porque con la seed aplicada Flyway no valida sin db/dev.
  */
 @SpringBootTest
 @ActiveProfiles("dev")
@@ -21,15 +22,21 @@ class PermisosPorRolAdapterTest {
     private PermisosPorRol permisosPorRol;
 
     @Test
-    void cajaTieneExactamenteSusCincoPermisos() {
+    void cajaTieneExactamenteSusCuatroPermisosSinLaDisponibilidad() {
+        // La V11 le sacó plato.cambiar_disponibilidad; conserva pedido.cancelar para Pedidos aprobados (P-36).
         assertThat(permisosPorRol.de("CAJA")).containsExactlyInAnyOrder(
-                "plato.cambiar_disponibilidad", "pedido.cancelar", "pedido.aprobar_rechazar", "pedido.priorizar",
-                "cuenta.cerrar");
+                "pedido.cancelar", "pedido.aprobar_rechazar", "pedido.priorizar", "cuenta.cerrar");
     }
 
     @Test
-    void cocinaTieneSoloElSuyo() {
-        assertThat(permisosPorRol.de("COCINA")).containsExactly("pedido.cambiar_estado_cocina");
+    void cocinaTieneLaColaLaDisponibilidadYLaCancelacion() {
+        assertThat(permisosPorRol.de("COCINA")).containsExactlyInAnyOrder(
+                "pedido.cambiar_estado_cocina", "plato.cambiar_disponibilidad", "pedido.cancelar");
+    }
+
+    @Test
+    void elAdminSigueDeRespaldoConLaDisponibilidad() {
+        assertThat(permisosPorRol.de("ADMIN")).contains("plato.cambiar_disponibilidad", "pedido.cancelar");
     }
 
     @Test
