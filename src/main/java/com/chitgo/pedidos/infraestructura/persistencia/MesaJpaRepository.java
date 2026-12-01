@@ -30,4 +30,9 @@ interface MesaJpaRepository extends JpaRepository<Mesa, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Mesa m WHERE m.tokenQr = :tokenQr AND m.activa = TRUE")
     Optional<Mesa> buscarParaAbrirCuenta(@Param("tokenQr") String tokenQr);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Mesa m WHERE m.id = "
+            + "(SELECT s.cuenta.mesa.id FROM ClienteSesion s WHERE s.tokenSesion = :tokenSesion)")
+    Optional<Mesa> buscarParaSalir(@Param("tokenSesion") String tokenSesion);
 }

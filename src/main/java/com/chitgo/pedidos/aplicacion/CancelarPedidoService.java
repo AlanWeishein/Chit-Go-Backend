@@ -47,7 +47,11 @@ public class CancelarPedidoService {
                 .orElseThrow(() -> new AccesoDenegadoException("La sesión no es válida"));
         Pedido pedido = pedidos.buscarPorId(pedidoId, sesion.getLocalId())
                 .orElseThrow(() -> new NoEncontradoException("El pedido no existe"));
-        if (!pedido.getClienteSesion().getId().equals(sesion.getId())) {
+        // Cancela el anfitrión de la cuenta, aunque el pedido lo haya mandado el anfitrión anterior (ST-36).
+        if (!sesion.isEsIniciador()) {
+            throw new AccesoDenegadoException("Solo quien tiene la mesa puede cancelar pedidos");
+        }
+        if (!pedido.getCuenta().getId().equals(sesion.getCuenta().getId())) {
             throw new AccesoDenegadoException("Ese pedido es de otra sesión");
         }
 

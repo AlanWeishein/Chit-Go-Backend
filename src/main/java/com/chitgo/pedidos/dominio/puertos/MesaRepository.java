@@ -16,6 +16,12 @@ public interface MesaRepository {
      */
     Optional<Mesa> buscarPorTokenQrParaAbrirCuenta(String tokenQr);
 
+    /**
+     * La mesa de la cuenta de esa sesión, con el mismo lock que el escaneo: un "Me voy" y un escaneo se hacen de
+     * a uno. Vacío si el token no existe. Tiene que ser lo primero que se lee en la transacción.
+     */
+    Optional<Mesa> buscarPorTokenDeSesionParaSalir(String tokenSesion);
+
     List<Mesa> listarDelLocal(Long localId);
 
     Optional<Mesa> buscarPorId(Long id, Long localId);

@@ -48,6 +48,16 @@ public class ClienteSesion {
         this.esIniciador = esIniciador;
     }
 
+    /** Recibe el rol de anfitrión cuando el anterior se va (ST-36). */
+    public void pasarAnfitrion() {
+        this.esIniciador = true;
+    }
+
+    /** El anfitrión suelta el rol y queda como lector (ST-36). */
+    public void dejarDeSerAnfitrion() {
+        this.esIniciador = false;
+    }
+
     public Long getId() {
         return id;
     }

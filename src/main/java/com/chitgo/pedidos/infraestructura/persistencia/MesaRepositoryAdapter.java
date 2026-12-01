@@ -33,6 +33,11 @@ class MesaRepositoryAdapter implements MesaRepository {
     }
 
     @Override
+    public Optional<Mesa> buscarPorTokenDeSesionParaSalir(String tokenSesion) {
+        return jpa.buscarParaSalir(tokenSesion);
+    }
+
+    @Override
     public List<Mesa> listarDelLocal(Long localId) {
         return jpa.findByLocalIdAndActivaTrueOrderByNumeroAscIdAsc(localId);
     }

@@ -74,10 +74,51 @@ class CancelarPedidoServiceTest {
     }
 
     @Test
-    void no_se_cancela_un_pedido_de_otra_sesion() {
-        ClienteSesion otra = conId(new ClienteSesion(1L, cuenta, "token-de-B", false), 11L);
-        when(pedidos.buscarPorId(5L, 1L)).thenReturn(Optional.of(pedido(EstadoPedido.PENDIENTE_APROBACION, otra)));
+    void el_anfitrion_nuevo_cancela_un_pedido_en_espera_que_mando_el_anterior() {
+        // ST-36: el rol pasó de B a A; el pedido lo mandó B y A lo puede cancelar.
+        ClienteSesion anterior = conId(new ClienteSesion(1L, cuenta, "token-de-B", false), 11L);
+        when(pedidos.buscarPorId(5L, 1L)).thenReturn(Optional.of(pedido(EstadoPedido.PENDIENTE_APROBACION, anterior)));
+
+        PedidoDto cancelado = servicio.cancelar(TOKEN, 5L);
+
+        assertEquals("CANCELADO", cancelado.estado());
+        verify(pedidos).guardar(any(Pedido.class));
+        verify(eventos).aCaja(eq(1L), any(EventoTiempoReal.class));
+    }
+
+    @Test
+    void un_lector_no_cancela_ni_siquiera_el_pedido_que_mando_el_mismo() {
+        // El que se fue sigue siendo dueño del pedido, pero ya es lector.
+        ClienteSesion lector = conId(new ClienteSesion(1L, cuenta, "token-de-B", false), 11L);
+        when(sesiones.buscarPorToken("token-de-B")).thenReturn(Optional.of(lector));
+        when(pedidos.buscarPorId(5L, 1L)).thenReturn(Optional.of(pedido(EstadoPedido.PENDIENTE_APROBACION, lector)));
+
+        assertThrows(AccesoDenegadoException.class, () -> servicio.cancelar("token-de-B", 5L));
+
+        verify(pedidos, never()).guardar(any());
+        verify(eventos, never()).aCaja(any(), any());
+    }
+
+    @Test
+    void el_anfitrion_no_cancela_un_pedido_de_otra_cuenta() {
+        Cuenta otraCuenta = conId(new Cuenta(1L, mesa, 5L, AHORA), 99L);
+        ClienteSesion deOtra = conId(new ClienteSesion(1L, otraCuenta, "token-de-C", true), 12L);
+        Pedido ajeno = con(conId(new Pedido(1L, otraCuenta, deOtra, UUID.randomUUID().toString(), AHORA), 5L),
+                "estado", EstadoPedido.PENDIENTE_APROBACION);
+        when(pedidos.buscarPorId(5L, 1L)).thenReturn(Optional.of(ajeno));
+
         assertThrows(AccesoDenegadoException.class, () -> servicio.cancelar(TOKEN, 5L));
+
+        verify(pedidos, never()).guardar(any());
+    }
+
+    @Test
+    void el_anfitrion_no_cancela_un_pedido_de_su_cuenta_que_ya_no_esta_en_espera() {
+        ClienteSesion anterior = conId(new ClienteSesion(1L, cuenta, "token-de-B", false), 11L);
+        when(pedidos.buscarPorId(5L, 1L)).thenReturn(Optional.of(pedido(EstadoPedido.APROBADO, anterior)));
+
+        assertThrows(ReglaDeNegocioException.class, () -> servicio.cancelar(TOKEN, 5L));
+
         verify(pedidos, never()).guardar(any());
     }
 
