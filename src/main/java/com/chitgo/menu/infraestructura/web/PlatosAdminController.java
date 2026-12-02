@@ -1,7 +1,6 @@
 package com.chitgo.menu.infraestructura.web;
 
 import java.io.IOException;
-import java.util.List;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,11 +14,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.chitgo.compartido.aplicacion.PaginaDto;
 import com.chitgo.menu.aplicacion.GestionarPlatosService;
 import com.chitgo.menu.aplicacion.dto.PlatoAdminDto;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
@@ -40,8 +41,12 @@ public class PlatosAdminController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('menu.gestionar')")
-    public List<PlatoAdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return platos.listar(usuario);
+    public PaginaDto<PlatoAdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "categoriaId", required = false) Long categoriaId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        return platos.listar(usuario, q, categoriaId, page, size);
     }
 
     @PostMapping

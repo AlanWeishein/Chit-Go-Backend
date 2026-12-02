@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import com.chitgo.compartido.aplicacion.PaginaDto;
 import com.chitgo.pedidos.aplicacion.GestionarMesasService;
 import com.chitgo.pedidos.aplicacion.dto.MesaAdminDto;
+import com.chitgo.pedidos.aplicacion.dto.MesasResumenDto;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 
 @RestController
@@ -23,10 +24,18 @@ public class MesasAdminController {
 
     public MesasAdminController(GestionarMesasService mesas) { this.mesas = mesas; }
 
+    /** Con {@code mesaId}, la página donde cae esa mesa (ST-42): {@code page} se ignora. */
     @GetMapping
     public PaginaDto<MesaAdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam(required = false) Long mesaId,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return mesas.listar(usuario, page, size);
+        return mesas.listar(usuario, mesaId, page, size);
+    }
+
+    /** Spring prefiere esta ruta literal a /{id}, como /admin/categorias/orden. */
+    @GetMapping("/resumen")
+    public MesasResumenDto resumen(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return mesas.resumen(usuario);
     }
 
     @GetMapping("/{id}")

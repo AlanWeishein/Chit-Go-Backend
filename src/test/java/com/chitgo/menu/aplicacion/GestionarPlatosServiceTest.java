@@ -30,8 +30,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.chitgo.auditoria.dominio.puertos.Auditor;
+import com.chitgo.compartido.aplicacion.PaginaDto;
 import com.chitgo.compartido.dominio.AccesoDenegadoException;
 import com.chitgo.compartido.dominio.NoEncontradoException;
+import com.chitgo.compartido.dominio.PaginaDe;
 import com.chitgo.compartido.dominio.SolicitudInvalidaException;
 import com.chitgo.menu.aplicacion.dto.DatosDePlato;
 import com.chitgo.menu.aplicacion.dto.PlatoAdminDto;
@@ -312,21 +314,45 @@ class GestionarPlatosServiceTest {
         Plato flan = conId(new Plato(1L, postres, "Flan casero", null, new BigDecimal("4000"), null), 3L);
         flan.marcarDestacado(true);
         con(flan, "activo", false);
-        when(platos.listarDelLocal(1L)).thenReturn(List.of(milanesa, flan));
+        when(platos.paginaDelLocal(1L, null, "", 0, 20)).thenReturn(new PaginaDe<>(List.of(milanesa, flan), 2));
 
-        List<PlatoAdminDto> lista = servicio.listar(ADMIN);
+        PaginaDto<PlatoAdminDto> pagina = servicio.listar(ADMIN, null, null, 0, 20);
 
+        List<PlatoAdminDto> lista = pagina.contenido();
         assertEquals(List.of(1L, 3L), lista.stream().map(PlatoAdminDto::id).toList());
         assertEquals(List.of(new PlatoAdminDto.EtiquetaDto(1L, "Sin TACC")), lista.get(0).etiquetas());
         assertTrue(lista.get(1).destacado());
         assertFalse(lista.get(1).disponible());
+        assertEquals(2, pagina.totalElementos());
+        assertEquals(1, pagina.totalPaginas());
+    }
+
+    @Test
+    void listar_le_saca_los_espacios_a_la_busqueda_y_calcula_las_paginas() {
+        Plato milanesa = milanesaEnLaBase();
+        when(platos.paginaDelLocal(1L, 5L, "mila", 1, 7)).thenReturn(new PaginaDe<>(List.of(milanesa), 8));
+
+        PaginaDto<PlatoAdminDto> pagina = servicio.listar(ADMIN, "  mila ", 5L, 1, 7);
+
+        assertEquals(new PaginaDto<>(pagina.contenido(), 1, 7, 8, 2), pagina);
+        verify(platos).paginaDelLocal(1L, 5L, "mila", 1, 7);
+    }
+
+    @Test
+    void listar_con_una_pagina_o_un_tamanio_invalido_da_400_sin_ir_a_la_base() {
+        for (int[] pedido : new int[][] {{-1, 20}, {0, 0}, {0, 101}}) {
+            SolicitudInvalidaException e = assertThrows(SolicitudInvalidaException.class,
+                    () -> servicio.listar(ADMIN, null, null, pedido[0], pedido[1]));
+            assertEquals("La página o el tamaño no son válidos", e.getMessage());
+        }
+        verifyNoInteractions(platos);
     }
 
     @Test
     void el_gerente_dueno_no_tiene_local_y_no_gestiona_la_carta() {
         UsuarioAutenticado gerente = new UsuarioAutenticado(1L, "GERENTE_DUENO", null, false, AHORA.plusSeconds(600));
 
-        assertThrows(AccesoDenegadoException.class, () -> servicio.listar(gerente));
+        assertThrows(AccesoDenegadoException.class, () -> servicio.listar(gerente, null, null, 0, 20));
         assertThrows(AccesoDenegadoException.class, () -> servicio.crear(gerente, milanesaCon("9500")));
         assertThrows(AccesoDenegadoException.class, () -> servicio.editar(gerente, 1L, milanesaCon("9500")));
         assertThrows(AccesoDenegadoException.class, () -> servicio.destacar(gerente, 1L, true));

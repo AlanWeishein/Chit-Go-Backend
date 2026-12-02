@@ -19,7 +19,32 @@ interface MesaJpaRepository extends JpaRepository<Mesa, Long> {
 
     List<Mesa> findByLocalIdAndActivaTrueOrderByNumeroAscIdAsc(Long localId);
 
-    Page<Mesa> findByLocalIdAndActivaTrue(Long localId, Pageable pageable);
+    /**
+     * P-15 (ST-42): las activas del local con los números como números: primero los más cortos, así "3" va antes
+     * que "21" y "A2" antes que "A10". No es un orden natural completo: "Terraza 1" va después de todos los cortos.
+     */
+    @Query(value = """
+            SELECT m FROM Mesa m WHERE m.localId = :localId AND m.activa = TRUE
+            ORDER BY LENGTH(m.numero), m.numero, m.id
+            """,
+            countQuery = "SELECT COUNT(m) FROM Mesa m WHERE m.localId = :localId AND m.activa = TRUE")
+    Page<Mesa> paginaDeActivas(@Param("localId") Long localId, Pageable pageable);
+
+    /** Cuántas activas del local van antes de esa mesa en el orden de paginaDeActivas. */
+    @Query("""
+            SELECT COUNT(m) FROM Mesa m WHERE m.localId = :localId AND m.activa = TRUE
+              AND (LENGTH(m.numero) < LENGTH(:numero)
+                OR (LENGTH(m.numero) = LENGTH(:numero)
+                  AND (m.numero < :numero OR (m.numero = :numero AND m.id < :id))))
+            """)
+    long cuantasAntes(@Param("localId") Long localId, @Param("numero") String numero, @Param("id") Long id);
+
+    /** Una fila: el total de activas del local y cuántas están inhabilitadas. */
+    @Query("""
+            SELECT COUNT(m), COALESCE(SUM(CASE WHEN m.inhabilitada = TRUE THEN 1 ELSE 0 END), 0)
+            FROM Mesa m WHERE m.localId = :localId AND m.activa = TRUE
+            """)
+    List<Object[]> resumen(@Param("localId") Long localId);
 
     Optional<Mesa> findByIdAndLocalId(Long id, Long localId);
 

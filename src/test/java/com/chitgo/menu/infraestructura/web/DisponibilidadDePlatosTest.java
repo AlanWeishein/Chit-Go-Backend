@@ -311,10 +311,10 @@ class DisponibilidadDePlatosTest {
         String carta = cartaDelCliente();
         assertThat(JsonPath.<List<String>>read(carta, "$.categorias[*].platos[*].nombre")).doesNotContain("Flan casero");
         assertThat(JsonPath.<List<String>>read(carta, "$.destacados[*].nombre")).doesNotContain("Flan casero");
-        String delAdmin = mvc.perform(get("/api/v1/admin/platos").cookie(admin))
+        String delAdmin = mvc.perform(get("/api/v1/admin/platos").param("size", "100").cookie(admin))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(JsonPath.<List<Boolean>>read(delAdmin, "$[?(@.nombre == 'Flan casero')].disponible"))
+        assertThat(JsonPath.<List<Boolean>>read(delAdmin, "$.contenido[?(@.nombre == 'Flan casero')].disponible"))
                 .containsExactly(false);
         mvc.perform(get("/api/v1/public/sesion/estado").header("X-Session-Token", mesa.tokenSesion()))
                 .andExpect(jsonPath("$.pedidos[0].items[0].plato").value("Flan casero"));

@@ -9,7 +9,9 @@ import com.chitgo.compartido.dominio.AccesoDenegadoException;
 import com.chitgo.compartido.dominio.NoEncontradoException;
 import com.chitgo.compartido.dominio.ReglaDeNegocioException;
 import com.chitgo.pedidos.aplicacion.dto.MesaAdminDto;
+import com.chitgo.pedidos.aplicacion.dto.MesasResumenDto;
 import com.chitgo.pedidos.dominio.Mesa;
+import com.chitgo.pedidos.dominio.ResumenDeMesas;
 import com.chitgo.pedidos.dominio.puertos.CuentaRepository;
 import com.chitgo.pedidos.dominio.puertos.MesaRepository;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
@@ -26,18 +28,33 @@ public class GestionarMesasService {
         this.auditor = auditor;
     }
 
+    /**
+     * P-15: una página de las mesas activas del local, con los números como números (ST-42). Si viene
+     * {@code mesaId}, se ignora {@code page} y se devuelve la página donde cae esa mesa, para que la lista salte
+     * a la mesa recién creada o editada. Una mesa de otro local o dada de baja da el 404 del detalle.
+     */
     @Transactional(readOnly = true)
-    public PaginaDto<MesaAdminDto> listar(UsuarioAutenticado usuario, int page, int size) {
-        PaginaDto.validar(page, size);
-        var pagina = mesas.pagina(localDe(usuario), page, size);
+    public PaginaDto<MesaAdminDto> listar(UsuarioAutenticado usuario, Long mesaId, int page, int size) {
+        PaginaDto.validar(mesaId == null ? page : 0, size);
+        Long localId = localDe(usuario);
+        if (mesaId != null) {
+            page = (int) (mesas.cuantasAntes(activa(mesaId, localId)) / size);
+        }
+        var pagina = mesas.pagina(localId, page, size);
         return PaginaDto.de(pagina.contenido().stream().map(GestionarMesasService::dto).toList(), page, size,
                 pagina.total());
     }
 
+    /** La bajada de P-15 y la tarjeta del Dashboard, sin traer todas las mesas (ST-42). */
+    @Transactional(readOnly = true)
+    public MesasResumenDto resumen(UsuarioAutenticado usuario) {
+        ResumenDeMesas resumen = mesas.resumen(localDe(usuario));
+        return new MesasResumenDto(resumen.total(), resumen.inhabilitadas());
+    }
+
     @Transactional(readOnly = true)
     public MesaAdminDto detalle(UsuarioAutenticado usuario, Long id) {
-        return dto(mesas.buscarPorId(id, localDe(usuario)).filter(Mesa::isActiva)
-                .orElseThrow(() -> new NoEncontradoException("La mesa no existe")));
+        return dto(activa(id, localDe(usuario)));
     }
 
     @Transactional
@@ -82,6 +99,11 @@ public class GestionarMesasService {
         mesa.darDeBaja();
         mesas.guardar(mesa);
         registrar(usuario, "BAJA_MESA", mesa, antes, dto(mesa));
+    }
+
+    private Mesa activa(Long id, Long localId) {
+        return mesas.buscarPorId(id, localId).filter(Mesa::isActiva)
+                .orElseThrow(() -> new NoEncontradoException("La mesa no existe"));
     }
 
     private Mesa gestionar(UsuarioAutenticado usuario, Long id) {
