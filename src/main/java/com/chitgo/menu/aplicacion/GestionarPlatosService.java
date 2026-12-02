@@ -13,8 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chitgo.auditoria.dominio.puertos.Auditor;
+import com.chitgo.compartido.aplicacion.PaginaDto;
 import com.chitgo.compartido.dominio.AccesoDenegadoException;
 import com.chitgo.compartido.dominio.NoEncontradoException;
+import com.chitgo.compartido.dominio.PaginaDe;
 import com.chitgo.menu.aplicacion.dto.DatosDePlato;
 import com.chitgo.menu.aplicacion.dto.PlatoAdminDto;
 import com.chitgo.menu.dominio.CategoriaMenu;
@@ -60,10 +62,24 @@ public class GestionarPlatosService {
         this.auditor = auditor;
     }
 
-    /** P-14: todos los del local, también los fuera de carta. */
+    /**
+     * P-14 (ST-42): una página de los platos del local, también los fuera de carta, por el orden de la categoría y
+     * después por nombre. {@code q} busca en el nombre sin distinguir mayúsculas ni tildes (el collation de la
+     * tabla); NULL, vacío o solo espacios es lo mismo que no mandarlo. Una categoría de otro local da una página
+     * vacía. Son tres consultas sin importar el tamaño: los ids de la página, su total y esos platos.
+     *
+     * @param page desde 0
+     * @throws SolicitudInvalidaException si page es negativa o size no está entre 1 y 100
+     */
     @Transactional(readOnly = true)
-    public List<PlatoAdminDto> listar(UsuarioAutenticado usuario) {
-        return platos.listarDelLocal(localDe(usuario)).stream().map(GestionarPlatosService::aDto).toList();
+    public PaginaDto<PlatoAdminDto> listar(UsuarioAutenticado usuario, String q, Long categoriaId, int page,
+            int size) {
+        Long localId = localDe(usuario);
+        PaginaDto.validar(page, size);
+        String busqueda = q == null ? "" : q.strip();
+        PaginaDe<Plato> pagina = platos.paginaDelLocal(localId, categoriaId, busqueda, page, size);
+        return PaginaDto.de(pagina.contenido().stream().map(GestionarPlatosService::aDto).toList(), page, size,
+                pagina.total());
     }
 
     /** Nace disponible y sin destacar. */

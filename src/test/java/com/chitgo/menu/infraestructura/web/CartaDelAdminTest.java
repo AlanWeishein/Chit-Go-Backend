@@ -391,6 +391,84 @@ class CartaDelAdminTest {
         assertThat(registrosNuevos()).isEmpty();
     }
 
+    // --- La página (ST-42)
+
+    @Test
+    void laCartaDelAdminSePaginaYSeFiltraPorCategoria() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        Long paginada = categoriaConNuevePlatos();
+
+        String primera = listar(admin, Map.of("categoriaId", paginada.toString(), "size", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(7))
+                .andExpect(jsonPath("$.totalElementos").value(9))
+                .andExpect(jsonPath("$.totalPaginas").value(2))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        // Por nombre dentro de la categoría. La César está fuera de carta y sale igual.
+        assertThat(JsonPath.<List<String>>read(primera, "$.contenido[*].nombre")).containsExactly("Ensalada César",
+                "Plato 01", "Plato 02", "Plato 03", "Plato 04", "Plato 05", "Plato 06");
+        assertThat(JsonPath.<Boolean>read(primera, "$.contenido[0].disponible")).isFalse();
+
+        String segunda = listar(admin, Map.of("categoriaId", paginada.toString(), "size", "7", "page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalElementos").value(9))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(JsonPath.<List<String>>read(segunda, "$.contenido[*].nombre"))
+                .containsExactly("Plato 07", "Plato 08");
+
+        // Sin filtros: todos los de La Esquina, también los fuera de carta, y ninguno de El Puerto.
+        Long esquina = jdbc.queryForObject("SELECT id FROM local WHERE nombre = 'La Esquina'", Long.class);
+        String todos = listar(admin, Map.of("size", "100"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(JsonPath.<List<Number>>read(todos, "$.contenido[*].id")).extracting(Number::longValue)
+                .containsExactlyInAnyOrderElementsOf(
+                        jdbc.queryForList("SELECT id FROM plato WHERE local_id = ?", Long.class, esquina))
+                .doesNotContain(plato("Pizza muzzarella", "El Puerto"));
+        assertThat(JsonPath.<Integer>read(todos, "$.totalElementos"))
+                .isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM plato WHERE local_id = ?", Integer.class,
+                        esquina));
+
+        // Una categoría de El Puerto da una página vacía, sin error.
+        listar(admin, Map.of("categoriaId", categoria("Principales", "El Puerto").toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido.length()").value(0))
+                .andExpect(jsonPath("$.totalElementos").value(0))
+                .andExpect(jsonPath("$.totalPaginas").value(0));
+    }
+
+    @Test
+    void laBusquedaNoMiraMayusculasNiTildesYEscapaLosComodines() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        Long paginada = categoriaConNuevePlatos();
+
+        assertThat(nombres(admin, Map.of("q", "milanesa"))).containsExactly("Milanesa napolitana");
+        assertThat(nombres(admin, Map.of("q", "  MILA  "))).containsExactly("Milanesa napolitana");
+        assertThat(nombres(admin, Map.of("q", "cesar"))).containsExactly("Ensalada César");
+        assertThat(nombres(admin, Map.of("q", "plato 0", "categoriaId", paginada.toString(), "size", "100")))
+                .hasSize(8);
+        for (String comodin : List.of("%", "_", "\\", "Plato _1", "Plato%")) {
+            assertThat(nombres(admin, Map.of("q", comodin))).as(comodin).isEmpty();
+        }
+        // Vacío o solo espacios es lo mismo que no mandarlo.
+        Integer sinQ = JsonPath.read(listar(admin, Map.of()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8), "$.totalElementos");
+        listar(admin, Map.of("q", "   ")).andExpect(jsonPath("$.totalElementos").value(sinQ));
+    }
+
+    @Test
+    void unaPaginaOUnTamanioFueraDeRangoDa400() throws Exception {
+        Cookie admin = sesionDelAdmin();
+        for (Map<String, String> parametros : List.of(Map.of("page", "-1"), Map.of("size", "0"),
+                Map.of("size", "101"))) {
+            listar(admin, parametros)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("La página o el tamaño no son válidos"));
+        }
+    }
+
     @Test
     void unPostSinElHeaderDeCsrfDa403YNoCreaNada() throws Exception {
         String cuerpo = json.writeValueAsString(new Cuerpo("Empanada de carne", null, new BigDecimal("1800"),
@@ -402,6 +480,38 @@ class CartaDelAdminTest {
 
         assertThat(nuevos("plato")).isZero();
         assertThat(registrosNuevos()).isEmpty();
+    }
+
+    // --- Ayudas: la página
+
+    /**
+     * Una categoría nueva al final de la carta de La Esquina, con "Plato 01" a "Plato 08" y "Ensalada César" fuera de
+     * carta. El AfterEach la borra con sus platos.
+     */
+    private Long categoriaConNuevePlatos() {
+        Long esquina = jdbc.queryForObject("SELECT id FROM local WHERE nombre = 'La Esquina'", Long.class);
+        jdbc.update("INSERT INTO categoria_menu (local_id, nombre, orden) VALUES (?, 'Paginada', 99)", esquina);
+        Long paginada = categoria("Paginada", "La Esquina");
+        for (int i = 8; i >= 1; i--) {
+            jdbc.update("INSERT INTO plato (local_id, categoria_id, nombre, precio) VALUES (?, ?, ?, 1000)",
+                    esquina, paginada, "Plato %02d".formatted(i));
+        }
+        jdbc.update("INSERT INTO plato (local_id, categoria_id, nombre, precio, activo) VALUES (?, ?, ?, 7000, FALSE)",
+                esquina, paginada, "Ensalada César");
+        return paginada;
+    }
+
+    private ResultActions listar(Cookie sesion, Map<String, String> parametros) throws Exception {
+        MockHttpServletRequestBuilder pedido = get(PLATOS).cookie(sesion);
+        parametros.forEach(pedido::param);
+        return mvc.perform(pedido);
+    }
+
+    private List<String> nombres(Cookie sesion, Map<String, String> parametros) throws Exception {
+        String respuesta = listar(sesion, parametros)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.read(respuesta, "$.contenido[*].nombre");
     }
 
     // --- Ayudas: el Admin y Caja

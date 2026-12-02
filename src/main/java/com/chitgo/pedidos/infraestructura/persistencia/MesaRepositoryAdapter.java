@@ -6,11 +6,11 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import com.chitgo.compartido.dominio.PaginaDe;
 import com.chitgo.compartido.dominio.ReglaDeNegocioException;
 
 import com.chitgo.pedidos.dominio.Mesa;
+import com.chitgo.pedidos.dominio.ResumenDeMesas;
 import com.chitgo.pedidos.dominio.puertos.MesaRepository;
 
 @Repository
@@ -50,8 +50,19 @@ class MesaRepositoryAdapter implements MesaRepository {
 
     @Override
     public PaginaDe<Mesa> pagina(Long localId, int page, int size) {
-        var resultado = jpa.findByLocalIdAndActivaTrue(localId, PageRequest.of(page, size, Sort.by("numero", "id")));
+        var resultado = jpa.paginaDeActivas(localId, PageRequest.of(page, size));
         return new PaginaDe<>(resultado.getContent(), resultado.getTotalElements());
+    }
+
+    @Override
+    public long cuantasAntes(Mesa mesa) {
+        return jpa.cuantasAntes(mesa.getLocalId(), mesa.getNumero(), mesa.getId());
+    }
+
+    @Override
+    public ResumenDeMesas resumen(Long localId) {
+        Object[] fila = jpa.resumen(localId).get(0);
+        return new ResumenDeMesas(((Number) fila[0]).longValue(), ((Number) fila[1]).longValue());
     }
 
     @Override

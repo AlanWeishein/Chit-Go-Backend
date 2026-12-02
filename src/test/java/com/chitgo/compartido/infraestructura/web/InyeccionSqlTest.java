@@ -446,6 +446,23 @@ class InyeccionSqlTest {
 
     @ParameterizedTest
     @MethodSource("entradas")
+    void laBusquedaDeLaCartaDelAdminNoTraeLaCartaEntera(String entrada) throws Exception {
+        // ST-42: q se busca como texto en el nombre, y ningún plato se llama así. categoriaId es un número: 400.
+        Cookie admin = sesionConEmail("admin@laesquina.test");
+        Foto antes = foto();
+
+        MvcResult r = malicioso(entrada, get("/api/v1/admin/platos").cookie(admin).param("q", entrada));
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<Integer>read(cuerpo(r), "$.totalElementos")).isZero();
+        assertThat(JsonPath.<List<Object>>read(cuerpo(r), "$.contenido")).isEmpty();
+        MvcResult categoria = malicioso(entrada, get("/api/v1/admin/platos").cookie(admin)
+                .param("categoriaId", entrada));
+        assertThat(categoria.getResponse().getStatus()).isEqualTo(400);
+        assertThat(foto().cambiosDesde(antes)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("entradas")
     void losFiltrosConTipoDeAuditoriaYReportesDan400(String entrada) throws Exception {
         Cookie admin = sesionConEmail("admin@laesquina.test");
         Cookie dueno = sesionConEmail("dueno@laesquina.test");
