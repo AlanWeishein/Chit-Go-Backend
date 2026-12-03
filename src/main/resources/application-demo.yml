@@ -4,3 +4,11 @@
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/demo
+
+# Swagger en /api/swagger-ui.html (ST-44): es lo que ve el profe en el repo de entrega. El resto de la
+# configuración está en application.yml.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

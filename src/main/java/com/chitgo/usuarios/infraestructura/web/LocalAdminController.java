@@ -1,5 +1,6 @@
 package com.chitgo.usuarios.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
  */
 @RestController
 @RequestMapping("/api/v1/admin/local")
+@Tag(name = "Admin: local", description = "El tiempo de inactividad (T) y los accesos de staff y caja (P-34).")
 public class LocalAdminController {
 
     private final ConfiguracionDelLocalService configuracion;

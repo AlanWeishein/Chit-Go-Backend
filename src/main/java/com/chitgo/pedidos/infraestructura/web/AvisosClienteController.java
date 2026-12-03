@@ -1,5 +1,6 @@
 package com.chitgo.pedidos.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import com.chitgo.pedidos.aplicacion.AvisosClienteService;
@@ -7,6 +8,8 @@ import com.chitgo.pedidos.aplicacion.dto.AvisoDto;
 
 @RestController
 @RequestMapping("/api/v1/public")
+@Tag(name = "Cliente en la mesa",
+        description = "Público, por el QR: la mesa, la carta, los pedidos, los avisos y las fotos de los platos.")
 public class AvisosClienteController {
     private final AvisosClienteService servicio;
 

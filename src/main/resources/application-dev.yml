@@ -8,3 +8,10 @@ spring:
 chitgo:
   sesion:
     cookie-segura: false
+
+# Swagger en /api/swagger-ui.html (ST-44). El resto de la configuración está en application.yml.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

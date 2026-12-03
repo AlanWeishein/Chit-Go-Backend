@@ -3,6 +3,7 @@ package com.chitgo.pedidos.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +24,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 /** HU-07. Sesión de Caja: sin sesión responde 401 y sin el permiso, 403. Sin lógica de negocio. */
 @RestController
 @RequestMapping("/api/v1/caja/pedidos")
+@Tag(name = "Caja",
+        description = "Aprobar, rechazar, priorizar y cancelar pedidos, cerrar cuentas, y la alerta de mesas sin mozo (que también ve el Admin).")
 public class CajaController {
 
     private final ColaDeAprobacionService colaDeAprobacion;

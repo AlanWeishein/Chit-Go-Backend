@@ -1,6 +1,7 @@
 package com.chitgo.pedidos.infraestructura.web;
 
 import java.util.List;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,6 +13,7 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 
 @RestController
 @RequestMapping("/api/v1/mozo")
+@Tag(name = "Mozo", description = "Las mesas asignadas, los avisos, el pedido servido y las notificaciones push.")
 public class MozoController {
     private final MozoService servicio;
 

@@ -1,6 +1,7 @@
 package com.chitgo.usuarios.infraestructura.web;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,6 +33,8 @@ import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Autenticación",
+        description = "El login del personal (email, mozo, PIN), el primer ingreso, la sesión, el logout y el QR de staff.")
 public class AutenticacionController {
 
     private final ConsultarSesionService consultarSesion;

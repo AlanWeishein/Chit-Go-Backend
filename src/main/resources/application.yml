@@ -29,6 +29,23 @@ spring:
 server:
   port: 8080
 
+# Swagger (ST-44). Apagado acá y prendido en application-dev.yml y application-demo.yml: si el back corre sin
+# perfil, no queda abierto. Un perfil nuevo para presentar lo tiene que prender también. Las rutas van adentro de
+# /api para entrar por el mismo proxy que el front (el nginx de la entrega y el de Vite), con su cookie y su CSRF.
+springdoc:
+  api-docs:
+    enabled: false
+    path: /api/docs
+  swagger-ui:
+    enabled: false
+    path: /api/swagger-ui.html
+    # El "Try it out" lee la cookie XSRF-TOKEN y la manda en X-XSRF-TOKEN, los nombres de csrf.spa().
+    csrf:
+      enabled: true
+    # Los grupos arrancan cerrados y por nombre: son uno por controller.
+    doc-expansion: none
+    tags-sorter: alpha
+
 chitgo:
   # El front, para armar la URL del login del personal (<url-front>/staff/<token_staff>) que muestran el
   # alta del script y el primer local del .env.

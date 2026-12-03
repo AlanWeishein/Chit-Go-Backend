@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.io.IOException;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +32,7 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
  */
 @RestController
 @RequestMapping("/api/v1/admin/platos")
+@Tag(name = "Admin: carta", description = "Categorías, etiquetas y platos de la carta, con sus fotos (P-14).")
 public class PlatosAdminController {
 
     private final GestionarPlatosService platos;

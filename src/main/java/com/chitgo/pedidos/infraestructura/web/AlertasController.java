@@ -2,6 +2,7 @@ package com.chitgo.pedidos.infraestructura.web;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
  */
 @RestController
 @RequestMapping("/api/v1/alertas")
+@Tag(name = "Caja",
+        description = "Aprobar, rechazar, priorizar y cancelar pedidos, cerrar cuentas, y la alerta de mesas sin mozo (que también ve el Admin).")
 public class AlertasController {
 
     private final MesasSinMozoService mesasSinMozo;

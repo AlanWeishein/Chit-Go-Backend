@@ -1,5 +1,6 @@
 package com.chitgo.pedidos.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -8,6 +9,8 @@ import com.chitgo.pedidos.aplicacion.PantallaService.*;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 
 @RestController
+@Tag(name = "Pantalla de pedidos",
+        description = "La pantalla del local con los pedidos en curso: es pública con su token, y el Admin consulta cómo acceder.")
 public class PantallaController {
     private final PantallaService pantalla;
     public PantallaController(PantallaService pantalla) { this.pantalla = pantalla; }
