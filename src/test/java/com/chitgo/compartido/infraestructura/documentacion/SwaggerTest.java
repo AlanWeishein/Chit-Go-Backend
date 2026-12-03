@@ -42,6 +42,19 @@ class SwaggerTest {
     }
 
     @Test
+    void elJsonTraeLosTagsEnEspanolYNoElSuperadmin() throws Exception {
+        mvc.perform(get("/api/docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/ping'].get.tags[0]").value("Ping"))
+                .andExpect(jsonPath("$.paths['/api/v1/caja/cuentas'].get.tags[0]").value("Caja"))
+                .andExpect(jsonPath("$.tags[?(@.name == 'Gerente/Dueño')].description").isNotEmpty())
+                // Sin @Tag, springdoc inventa uno con el nombre de la clase.
+                .andExpect(jsonPath("$.tags[?(@.name =~ /.*-controller/)]").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/superadmin/locales']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/superadmin/gerentes/desbloquear']").doesNotExist());
+    }
+
+    @Test
     void laPaginaRedirigeAlIndexYCargaSusArchivosSinSesion() throws Exception {
         String destino = mvc.perform(get("/api/swagger-ui.html"))
                 .andExpect(status().isFound())

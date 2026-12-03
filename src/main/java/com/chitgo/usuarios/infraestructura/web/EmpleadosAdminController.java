@@ -3,6 +3,7 @@ package com.chitgo.usuarios.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,6 +33,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
  */
 @RestController
 @RequestMapping("/api/v1/admin/empleados")
+@Tag(name = "Admin: empleados",
+        description = "Alta, edición y baja del personal, blanqueo de PIN, turnos, mesas del mozo y ausencias (P-16, P-23).")
 public class EmpleadosAdminController {
 
     private final GestionarEmpleadosService empleados;

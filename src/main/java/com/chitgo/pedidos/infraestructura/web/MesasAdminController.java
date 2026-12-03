@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 @RestController
 @RequestMapping("/api/v1/admin/mesas")
 @PreAuthorize("hasAuthority('mesa.gestionar')")
+@Tag(name = "Admin: mesas",
+        description = "Las mesas del local: alta, edición, inhabilitación, baja, el resumen y su QR.")
 public class MesasAdminController {
     private final GestionarMesasService mesas;
 

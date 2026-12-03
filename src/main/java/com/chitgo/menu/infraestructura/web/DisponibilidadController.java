@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
  */
 @RestController
 @RequestMapping("/api/v1/platos")
+@Tag(name = "Cocina",
+        description = "La cola de pedidos y la disponibilidad de los platos (el Admin también la cambia).")
 public class DisponibilidadController {
 
     private final CambiarDisponibilidadService disponibilidad;

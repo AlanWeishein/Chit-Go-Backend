@@ -2,6 +2,7 @@ package com.chitgo.menu.infraestructura.web;
 
 import java.time.Duration;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,8 @@ import com.chitgo.menu.dominio.puertos.ImagenesDePlatos.Imagen;
  * ../application.yml o cualquier otro nombre da el mismo 404 que una foto que no existe.
  */
 @RestController
+@Tag(name = "Cliente en la mesa",
+        description = "Público, por el QR: la mesa, la carta, los pedidos, los avisos y las fotos de los platos.")
 public class ImagenesPublicasController {
 
     static final String NO_EXISTE = "La imagen no existe";

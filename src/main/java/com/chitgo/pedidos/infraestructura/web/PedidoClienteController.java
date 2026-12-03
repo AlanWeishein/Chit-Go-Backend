@@ -3,6 +3,7 @@ package com.chitgo.pedidos.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,8 @@ import com.chitgo.pedidos.aplicacion.dto.ResultadoDeEnvio;
 /** HU-02. El cliente se identifica con el header X-Session-Token. Sin lógica de negocio. */
 @RestController
 @RequestMapping("/api/v1/public")
+@Tag(name = "Cliente en la mesa",
+        description = "Público, por el QR: la mesa, la carta, los pedidos, los avisos y las fotos de los platos.")
 public class PedidoClienteController {
 
     private static final String TOKEN = "X-Session-Token";

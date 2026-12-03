@@ -1,6 +1,7 @@
 package com.chitgo.reportes.infraestructura.web;
 
 import java.time.LocalDate;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +14,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 @RestController
 @RequestMapping("/api/v1/admin/reportes")
 @PreAuthorize("hasAuthority('reporte.ver')")
+@Tag(name = "Admin: reportes y auditoría",
+        description = "Ventas, tiempos de preparación, platos más pedidos y el registro de auditoría.")
 public class ReportesController {
     private final ConsultarReportesService reportes;
     public ReportesController(ConsultarReportesService reportes) { this.reportes = reportes; }

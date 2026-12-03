@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +24,7 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 /** HU-12, pantalla P-14. Sesión de Admin: sin sesión responde 401 y sin el permiso, 403. Sin lógica de negocio. */
 @RestController
 @RequestMapping("/api/v1/admin/etiquetas")
+@Tag(name = "Admin: carta", description = "Categorías, etiquetas y platos de la carta, con sus fotos (P-14).")
 public class EtiquetasAdminController {
 
     private final GestionarEtiquetasService etiquetas;

@@ -1,5 +1,6 @@
 package com.chitgo.pedidos.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +18,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 /** HU-11. Sesión de Cocina: sin sesión responde 401 y sin el permiso, 403. Sin lógica de negocio. */
 @RestController
 @RequestMapping("/api/v1/cocina/pedidos")
+@Tag(name = "Cocina",
+        description = "La cola de pedidos y la disponibilidad de los platos (el Admin también la cambia).")
 public class CocinaController {
 
     private final ColaDeCocinaService colaDeCocina;

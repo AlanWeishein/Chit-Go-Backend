@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +24,8 @@ import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 /** Prototipo experimental de dos operaciones de plataforma. No expone consultas globales. */
 @RestController
 @RequestMapping("/api/v1/superadmin")
+// Fuera de Swagger (ST-44): es experimental y ninguna semilla trae un SuperAdmin para probarlo.
+@Hidden
 public class SuperadminController {
     private final AltaDeLocalService locales;
 
