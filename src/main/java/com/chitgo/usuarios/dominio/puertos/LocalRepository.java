@@ -19,7 +19,10 @@ public interface LocalRepository {
      */
     Optional<Local> buscarPorPropietario(Long usuarioId);
 
-    /** El alta del local con el script (HU-16). Con flush, así el id y cualquier error salen acá. */
+    /**
+     * El alta del local con el script (HU-16) y el cambio del T de inactividad (CU-30, ST-43). Con flush, así el id
+     * y cualquier error salen acá.
+     */
     Local guardar(Local local);
 
     /** Si la base ya tiene algún local: el primer local del .env solo se crea sobre una base sin ninguno. */
