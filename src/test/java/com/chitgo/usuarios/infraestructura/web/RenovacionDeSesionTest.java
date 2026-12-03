@@ -3,6 +3,7 @@ package com.chitgo.usuarios.infraestructura.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -83,6 +84,8 @@ class RenovacionDeSesionTest {
     @AfterEach
     void dejarLaSeedComoEstaba() {
         jdbc.update("UPDATE local SET minutos_inactividad_sesion = 10");
+        // El PUT /admin/local/config de verdad deja su fila (ST-43).
+        jdbc.update("DELETE FROM registro_auditoria WHERE accion = 'CAMBIAR_INACTIVIDAD'");
         // El logout de un test deja el "válido desde" (ST-23, tarea 3).
         jdbc.update("""
                 UPDATE usuario SET debe_cambiar_credencial = FALSE, intentos_fallidos = 0, bloqueado_hasta = NULL,
@@ -195,6 +198,26 @@ class RenovacionDeSesionTest {
         assertThat(renovada.getMaxAge()).isEqualTo((int) Duration.ofMinutes(20).toSeconds());
         reloj.avanzar(Duration.ofMinutes(15));
         accion(renovada).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void conElPutDelAdminElMozoPasaAQuinceYCajaSigueEnUnaHora() throws Exception {
+        // CU-30 de punta a punta (ST-43): Juan y Carla ya entraron, y el Admin cambia el T por la API.
+        Cookie juan = sesionDeJuan();
+        Cookie carla = pin(idDe("Carla"), "2468", null).andExpect(status().isOk())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        Cookie admin = ingresarConEmail("admin@laesquina.test");
+        Cookie xsrf = xsrf();
+
+        mvc.perform(put("/api/v1/admin/local/config").cookie(admin, xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"minutosInactividadSesion\":15}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minutosInactividadSesion").value(15));
+
+        assertThat(cookiesDeSesion(accion(juan).andReturn().getResponse())).singleElement()
+                .satisfies(cookie -> assertThat(cookie).contains("Max-Age=900"));
+        assertThat(cookiesDeSesion(accion(carla).andReturn().getResponse())).singleElement()
+                .satisfies(cookie -> assertThat(cookie).contains("Max-Age=3600"));
     }
 
     @Test
@@ -347,7 +370,7 @@ class RenovacionDeSesionTest {
         return mvc.perform(get("/api/v1/ping")).andReturn().getResponse().getCookie("XSRF-TOKEN");
     }
 
-    /** Lo que va a hacer CU-30 cuando esté: el Admin cambia el T del local. */
+    /** CU-30 por la base, sin pasar por el PUT (el PUT de verdad lo prueba el test de la ST-43). */
     private void cambiarT(int minutos) {
         jdbc.update("UPDATE local SET minutos_inactividad_sesion = ? WHERE nombre = 'La Esquina'", minutos);
     }

@@ -13,10 +13,21 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.chitgo.compartido.dominio.SolicitudInvalidaException;
+
 /** Restaurante. Su propietario es el Gerente/Dueño (RF-29). */
 @Entity
 @Table(name = "local")
 public class Local {
+
+    /**
+     * El rango del T de inactividad (RNF-14, decidido el 02/12): menos de 5 se vuelve molesto y más de una hora deja
+     * abierta una tablet compartida mucho tiempo.
+     */
+    public static final int MINUTOS_MINIMOS = 5;
+    public static final int MINUTOS_MAXIMOS = 60;
+    public static final String MINUTOS_FUERA_DE_RANGO =
+            "El tiempo de inactividad tiene que ser un número entero de 5 a 60 minutos";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -76,6 +87,17 @@ public class Local {
 
     public short getMinutosInactividadSesion() {
         return minutosInactividadSesion;
+    }
+
+    /**
+     * CU-30: el Admin cambia el T del local. Vale para todos los que lo usan (Mozo, Cocina y Admin) desde su próximo
+     * request, porque la renovación lee el local de la base. Caja y el Gerente/Dueño tienen su propio T.
+     */
+    public void cambiarMinutosInactividad(int minutos) {
+        if (minutos < MINUTOS_MINIMOS || minutos > MINUTOS_MAXIMOS) {
+            throw new SolicitudInvalidaException(MINUTOS_FUERA_DE_RANGO);
+        }
+        this.minutosInactividadSesion = (short) minutos;
     }
 
     public Instant getCreadoEn() {

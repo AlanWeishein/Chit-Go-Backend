@@ -1,0 +1,51 @@
+package com.chitgo.usuarios.infraestructura.web;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.chitgo.usuarios.aplicacion.AccesosDelLocalService;
+import com.chitgo.usuarios.aplicacion.AccesosDelLocalService.AccesosDelLocal;
+import com.chitgo.usuarios.aplicacion.ConfiguracionDelLocalService;
+import com.chitgo.usuarios.aplicacion.ConfiguracionDelLocalService.ConfiguracionDelLocal;
+import com.chitgo.usuarios.dominio.UsuarioAutenticado;
+
+/**
+ * El local del Admin (ST-43): el T de inactividad de P-34 (CU-30, solo el Admin) y los accesos de staff y caja
+ * (RF-13), que también ve el Gerente/Dueño por {@code /gerente/local/accesos}. Sin lógica de negocio.
+ */
+@RestController
+@RequestMapping("/api/v1/admin/local")
+public class LocalAdminController {
+
+    private final ConfiguracionDelLocalService configuracion;
+    private final AccesosDelLocalService accesos;
+
+    public LocalAdminController(ConfiguracionDelLocalService configuracion, AccesosDelLocalService accesos) {
+        this.configuracion = configuracion;
+        this.accesos = accesos;
+    }
+
+    @GetMapping("/config")
+    @PreAuthorize("hasAuthority('local.configurar')")
+    public ConfiguracionDelLocal config(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return configuracion.consultar(usuario);
+    }
+
+    @PutMapping("/config")
+    @PreAuthorize("hasAuthority('local.configurar')")
+    public ConfiguracionDelLocal cambiarConfig(@AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestBody ConfiguracionDelLocalRequest cuerpo) {
+        return configuracion.cambiar(usuario, cuerpo.minutosInactividadSesion());
+    }
+
+    @GetMapping("/accesos")
+    @PreAuthorize("hasAuthority('local.ver_accesos')")
+    public AccesosDelLocal accesos(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return accesos.delAdmin(usuario);
+    }
+}
