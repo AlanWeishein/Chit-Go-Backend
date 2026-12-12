@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,12 +34,16 @@ public class GestionDeColaController {
 
     /** ST-17, P-36: los aprobados que Caja puede priorizar o cancelar, en el orden de la cola de cocina. */
     @GetMapping("/aprobados")
+    @Operation(summary = "Lista los pedidos aprobados que Caja puede priorizar o cancelar",
+            description = "Permiso pedido.priorizar (P-36). En el orden de la cola de cocina, sin los listos.")
     @PreAuthorize("hasAuthority('pedido.priorizar')")
     public PedidosAprobadosDto aprobados(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return colaDeCocina.obtenerAprobados(usuario);
     }
 
     @PutMapping("/{id}/prioridad")
+    @Operation(summary = "Prioriza un pedido de la cola de cocina o le saca la prioridad",
+            description = "Permiso pedido.priorizar. Si el pedido no está aprobado o la cuenta está cerrada, da 409.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('pedido.priorizar')")
     public void priorizar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
@@ -47,6 +52,9 @@ public class GestionDeColaController {
     }
 
     @PostMapping("/{id}/cancelar")
+    @Operation(summary = "Cancela un pedido",
+            description = "Permiso pedido.cancelar. Solo uno pendiente o aprobado: si no, o si la cuenta está "
+                    + "cerrada, da 409.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('pedido.cancelar')")
     public void cancelar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {
@@ -54,6 +62,9 @@ public class GestionDeColaController {
     }
 
     @PostMapping("/cancelar")
+    @Operation(summary = "Cancela varios pedidos de una vez",
+            description = "Permiso pedido.cancelar. Entre 1 y 100 ids distintos. Se cancelan todos o ninguno: si uno "
+                    + "no se puede cancelar, da 409.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('pedido.cancelar')")
     public void cancelarLote(@AuthenticationPrincipal UsuarioAutenticado usuario,

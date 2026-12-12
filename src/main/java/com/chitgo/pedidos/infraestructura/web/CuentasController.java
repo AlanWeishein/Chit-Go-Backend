@@ -2,6 +2,7 @@ package com.chitgo.pedidos.infraestructura.web;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,6 +41,9 @@ public class CuentasController {
 
     /** Sin estado son ABIERTA y SOLICITADA; CERRADA o cualquier otro valor da 400 (lo valida el Service). */
     @GetMapping
+    @Operation(summary = "Lista las cuentas por cobrar",
+            description = "Permiso cuenta.cerrar. Sin estado, las abiertas y las solicitadas; CERRADA o cualquier "
+                    + "otro valor da 400.")
     @PreAuthorize("hasAuthority('cuenta.cerrar')")
     public List<CuentaPorCobrarDto> porCobrar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(name = "estado", defaultValue = "ABIERTA,SOLICITADA") String estado) {
@@ -51,6 +55,9 @@ public class CuentasController {
      * confirmar, 409 con {@code codigo: CONFIRMAR_CIERRE} (lo arma ErroresDeCierre).
      */
     @PostMapping("/{id}/cerrar")
+    @Operation(summary = "Cierra una cuenta y devuelve el ticket",
+            description = "Permiso cuenta.cerrar. Si nadie la pidió o hay pedidos sin servir, da 409 con codigo "
+                    + "CONFIRMAR_CIERRE; confirmado, cancela los sin servir y cierra.")
     @PreAuthorize("hasAuthority('cuenta.cerrar')")
     public TicketDto cerrar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
             @RequestBody(required = false) CerrarCuentaRequest cuerpo) {
@@ -62,6 +69,9 @@ public class CuentasController {
 
     /** El mismo ticket del cierre. Una cuenta que no está cerrada da 404, igual que una de otro local. */
     @GetMapping("/{id}/ticket")
+    @Operation(summary = "Reimprime el ticket de una cuenta cerrada",
+            description = "Permiso cuenta.cerrar. Una cuenta que no está cerrada da 404, igual que una de otro "
+                    + "local.")
     @PreAuthorize("hasAuthority('cuenta.cerrar')")
     public TicketDto ticket(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {
         return reimprimirTicket.reimprimir(usuario, id);

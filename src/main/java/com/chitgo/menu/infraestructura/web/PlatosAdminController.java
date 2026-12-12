@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.io.IOException;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -42,6 +43,9 @@ public class PlatosAdminController {
     }
 
     @GetMapping
+    @Operation(summary = "Lista los platos del local",
+            description = "Permiso menu.gestionar (P-14). Paginado, con los fuera de carta; q busca en el nombre sin "
+                    + "distinguir mayúsculas ni tildes.")
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public PaginaDto<PlatoAdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(name = "q", required = false) String q,
@@ -52,6 +56,9 @@ public class PlatosAdminController {
     }
 
     @PostMapping
+    @Operation(summary = "Da de alta un plato",
+            description = "Permiso menu.gestionar. Nace disponible y sin destacar. Una categoría o una etiqueta de "
+                    + "otro local da 404.")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public PlatoAdminDto crear(@AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -60,6 +67,9 @@ public class PlatosAdminController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Edita los datos de un plato",
+            description = "Permiso menu.gestionar. Reemplaza las etiquetas enteras y no toca disponible ni "
+                    + "destacado. Un plato de otro local da 404.")
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public PlatoAdminDto editar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
             @Valid @RequestBody PlatoRequest cuerpo) {
@@ -67,6 +77,8 @@ public class PlatosAdminController {
     }
 
     @PatchMapping("/{id}/destacado")
+    @Operation(summary = "Destaca un plato o le saca el destacado",
+            description = "Permiso menu.gestionar (RF-28).")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public void destacar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
@@ -80,6 +92,9 @@ public class PlatosAdminController {
      * acá y ManejadorDeErrores da el 400.
      */
     @PostMapping(path = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE) // la imagen viaja como archivo, no como texto en base64
+    @Operation(summary = "Cambia la foto de un plato",
+            description = "Permiso menu.gestionar. Multipart, en el campo imagen: JPEG o PNG, hasta 3 MB y 6000 px "
+                    + "de ancho o de alto; si no, 400.")
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public PlatoAdminDto cambiarImagen(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable("id") Long id, @RequestPart(name = "imagen", required = false) MultipartFile imagen)

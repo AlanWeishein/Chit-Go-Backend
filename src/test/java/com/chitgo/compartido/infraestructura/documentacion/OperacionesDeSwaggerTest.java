@@ -23,9 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 class OperacionesDeSwaggerTest {
 
-    /** Por ahora, los paquetes de la tarea 1 de la ST-47. La tarea 2 lo cambia por "com.chitgo". */
-    private static final String[] PAQUETES = {"com.chitgo.usuarios", "com.chitgo.reportes", "com.chitgo.auditoria",
-            "com.chitgo.compartido"};
+    /** Todo el back: desde la tarea 2 de la ST-47 no queda ningún controller visible sin resumen. */
+    private static final String PAQUETE = "com.chitgo";
 
     @Test
     void cadaEndpointTieneUnOperationConResumen() throws Exception {
@@ -54,16 +53,14 @@ class OperacionesDeSwaggerTest {
         assertThat(sinResumen).as("endpoints sin @Operation (o con el summary vacío)").isEmpty();
     }
 
-    /** Las clases con @RestController de los paquetes de {@link #PAQUETES}. */
+    /** Las clases con @RestController de {@link #PAQUETE}. Los @RestControllerAdvice no entran. */
     private static List<Class<?>> controllers() throws ClassNotFoundException {
         ClassPathScanningCandidateComponentProvider escaner = new ClassPathScanningCandidateComponentProvider(false);
         escaner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         List<Class<?>> clases = new ArrayList<>();
-        for (String paquete : PAQUETES) {
-            for (BeanDefinition definicion : escaner.findCandidateComponents(paquete)) {
-                clases.add(ClassUtils.forName(definicion.getBeanClassName(),
-                        OperacionesDeSwaggerTest.class.getClassLoader()));
-            }
+        for (BeanDefinition definicion : escaner.findCandidateComponents(PAQUETE)) {
+            clases.add(ClassUtils.forName(definicion.getBeanClassName(),
+                    OperacionesDeSwaggerTest.class.getClassLoader()));
         }
         return clases;
     }
