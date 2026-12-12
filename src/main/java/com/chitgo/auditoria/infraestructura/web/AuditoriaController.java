@@ -1,6 +1,7 @@
 package com.chitgo.auditoria.infraestructura.web;
 
 import java.time.LocalDate;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,6 +21,9 @@ public class AuditoriaController {
     public AuditoriaController(ConsultarAuditoriaService auditoria) { this.auditoria = auditoria; }
 
     @GetMapping
+    @Operation(summary = "Consulta la auditoría del local",
+            description = "Solo lectura, permiso auditoria.ver. Filtros opcionales por entidad, acción, usuario y "
+                    + "fechas.")
     public PaginaDto<Fila> consultar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(required=false) Long localId, @RequestParam(required=false) String entidad,
             @RequestParam(required=false) String accion, @RequestParam(required=false) Long usuarioId,

@@ -1,5 +1,6 @@
 package com.chitgo.usuarios.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,6 +29,9 @@ public class LocalGerenteController {
     }
 
     @GetMapping("/accesos")
+    @Operation(summary = "Devuelve el token de staff del local",
+            description = "Solo lectura, para el Gerente/Dueño (permiso local.ver_accesos). Misma respuesta que "
+                    + "/admin/local/accesos; el Admin recibe 403.")
     public AccesosDelLocal accesos(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return accesos.delGerente(usuario);
     }
