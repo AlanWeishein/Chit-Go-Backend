@@ -28,6 +28,7 @@ import com.chitgo.usuarios.aplicacion.AltaDeLocalService.ResultadoDelDesbloqueo;
 import com.chitgo.usuarios.aplicacion.dto.DatosDeAltaDeLocal;
 import com.chitgo.usuarios.aplicacion.dto.LocalCreado;
 import com.chitgo.usuarios.dominio.puertos.CodificadorDeClaves;
+import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
 
 /**
  * El script del local de HU-16 (tarea 2 de la ST-24), contra el MySQL del Compose y la seed, sin
@@ -146,10 +147,12 @@ class AltaDeLocalServiceTest {
         servicio.darDeAlta(datos("La Prueba", null, "Dueño La Prueba", EMAIL, CONTRASENA));
 
         Cookie xsrf = mvc.perform(get("/api/v1/ping")).andReturn().getResponse().getCookie("XSRF-TOKEN");
-        mvc.perform(post("/api/v1/auth/admin/login").cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+        Cookie sesion = mvc.perform(post("/api/v1/auth/admin/login").cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"" + EMAIL + "\", \"password\": \"" + CONTRASENA + "\"}"))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
                 .andExpect(jsonPath("$.rol").value("GERENTE_DUENO"))
                 .andExpect(jsonPath("$.nombre").value("Dueño La Prueba"))
                 .andExpect(jsonPath("$.debeCambiarCredencial").value(true));

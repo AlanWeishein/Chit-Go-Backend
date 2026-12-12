@@ -1,6 +1,7 @@
 package com.chitgo.compartido.infraestructura.documentacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,6 +53,18 @@ class SwaggerTest {
                 .andExpect(jsonPath("$.tags[?(@.name =~ /.*-controller/)]").isEmpty())
                 .andExpect(jsonPath("$.paths['/api/v1/superadmin/locales']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/v1/superadmin/gerentes/desbloquear']").doesNotExist());
+    }
+
+    @Test
+    void losLoginsDocumentanEl204SinCuerpoYNoUn200() throws Exception {
+        // ST-46: el profe miró la respuesta del login en Swagger. Ahora es un 204 que solo deja la cookie.
+        for (String login : new String[] {"pin", "mozo/login", "admin/login", "credencial"}) {
+            String respuestas = "$.paths['/api/v1/auth/" + login + "'].post.responses";
+            mvc.perform(get("/api/docs"))
+                    .andExpect(jsonPath(respuestas + "['204'].description").value(containsString("GET /auth/sesion")))
+                    .andExpect(jsonPath(respuestas + "['204'].content").doesNotExist())
+                    .andExpect(jsonPath(respuestas + "['200']").doesNotExist());
+        }
     }
 
     @Test

@@ -87,7 +87,7 @@ class MedicionDeConsultasTest extends EmpleadosHttpBase {
         Long juan = usuarioDe("Juan");
         Cookie dispositivo = dispositivoDe(juan);
 
-        List<String> bien = medirPin("pin correcto, sin ausencia", juan, "1234", dispositivo, 200);
+        List<String> bien = medirPin("pin correcto, sin ausencia", juan, "1234", dispositivo, 204);
         insertarAusencia(empleadoDe("Juan"), hoy().minusDays(1), hoy().plusDays(5));
         List<String> conAusencia = medirPin("pin correcto, con ausencia vigente", juan, "1234", dispositivo, 404);
         jdbc.update("DELETE FROM ausencia");

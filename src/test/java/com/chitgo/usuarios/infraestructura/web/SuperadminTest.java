@@ -112,10 +112,11 @@ class SuperadminTest {
         var usuario = jdbc.queryForMap("SELECT local_id, hash_password, debe_cambiar_credencial FROM usuario WHERE id=?", operadorId);
         assertThat(usuario.get("local_id")).isNull();
         assertThat(claves.verificar(INICIAL, (String) usuario.get("hash_password"))).isTrue();
-        Cookie provisional = cookie(login(email, INICIAL).andExpect(status().isOk())
+        Cookie provisional = cookie(login(email, INICIAL).andExpect(status().isNoContent()));
+        mvc.perform(get("/api/v1/auth/sesion").cookie(provisional))
                 .andExpect(jsonPath("$.rol").value("SUPERADMIN"))
                 .andExpect(jsonPath("$.local").isEmpty())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true)));
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true));
         assertThat(provisional.isHttpOnly()).isTrue();
         assertThat(provisional.getMaxAge()).isEqualTo(600);
         enviar(BASE + "/locales", alta(), provisional).andExpect(status().isForbidden())
@@ -127,7 +128,7 @@ class SuperadminTest {
                 .andExpect(jsonPath("$.rol").value("SUPERADMIN"))
                 .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
         login(email, INICIAL).andExpect(status().isUnauthorized()).andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
-        login(email, NUEVA).andExpect(status().isOk());
+        login(email, NUEVA).andExpect(status().isNoContent());
     }
 
     @Test
@@ -143,11 +144,11 @@ class SuperadminTest {
         assertThat(registro.get("usuario_id")).isEqualTo(operadorId);
         assertThat(registro.get("local_id")).isEqualTo(local);
         assertThat(registro.get("valor_nuevo").toString()).contains("superadmin").doesNotContain(INICIAL, "hash_password", "tokenStaff");
-        Cookie gerenteProvisorio = cookie(login("gerente@super-prototipo.test", INICIAL).andExpect(status().isOk()));
+        Cookie gerenteProvisorio = cookie(login("gerente@super-prototipo.test", INICIAL).andExpect(status().isNoContent()));
         Cookie gerentePropio = cambiar(gerenteProvisorio, "NuevaClaveGerente2026!");
         enviar("/api/v1/gerente/admins", Map.of("nombre", "Admin de prueba", "email", "admin@super-prototipo.test",
                 "password", INICIAL), gerentePropio).andExpect(status().isCreated());
-        Cookie admin = cambiar(cookie(login("admin@super-prototipo.test", INICIAL).andExpect(status().isOk())), "NuevaClaveAdmin2026!");
+        Cookie admin = cambiar(cookie(login("admin@super-prototipo.test", INICIAL).andExpect(status().isNoContent())), "NuevaClaveAdmin2026!");
         mvc.perform(get("/api/v1/admin/mesas").cookie(admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElementos").value(0));
         Long mesaAjena = jdbc.queryForObject("SELECT MIN(id) FROM mesa", Long.class);
@@ -283,7 +284,8 @@ class SuperadminTest {
                 .isEqualTo(Usuario.BLOQUEO_SIN_VENCIMIENTO.getEpochSecond());
         assertThat(operadores.desbloquear(email)).isTrue();
         assertThat(operadores.desbloquear(email)).isFalse();
-        login(email, INICIAL).andExpect(status().isOk()).andExpect(jsonPath("$.debeCambiarCredencial").value(true));
+        Cookie otraVez = cookie(login(email, INICIAL).andExpect(status().isNoContent()));
+        mvc.perform(get("/api/v1/auth/sesion").cookie(otraVez)).andExpect(jsonPath("$.debeCambiarCredencial").value(true));
     }
 
     @Test
@@ -311,7 +313,7 @@ class SuperadminTest {
         reloj.avanzar(Duration.ofSeconds(2));
         enviar("/api/v1/auth/logout", null, actor).andExpect(status().isNoContent());
         enviar(BASE + "/locales", alta(), actor).andExpect(status().isUnauthorized());
-        Cookie nueva = cookie(login(email, NUEVA).andExpect(status().isOk()));
+        Cookie nueva = cookie(login(email, NUEVA).andExpect(status().isNoContent()));
         reloj.avanzar(Duration.ofMinutes(11));
         enviar(BASE + "/locales", alta(), nueva).andExpect(status().isUnauthorized());
     }
@@ -339,11 +341,13 @@ class SuperadminTest {
                 "email", "gerente@super-prototipo.test", "password", INICIAL);
     }
 
-    private Cookie sesion() throws Exception { return cambiar(cookie(login(email, INICIAL).andExpect(status().isOk())), NUEVA); }
+    private Cookie sesion() throws Exception { return cambiar(cookie(login(email, INICIAL).andExpect(status().isNoContent())), NUEVA); }
 
     private Cookie cambiar(Cookie actor, String nueva) throws Exception {
-        return cookie(enviar("/api/v1/auth/credencial", Map.of("password", nueva, "passwordRepetida", nueva), actor)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.debeCambiarCredencial").value(false)));
+        Cookie propia = cookie(enviar("/api/v1/auth/credencial", Map.of("password", nueva, "passwordRepetida", nueva), actor)
+                .andExpect(status().isNoContent()));
+        mvc.perform(get("/api/v1/auth/sesion").cookie(propia)).andExpect(jsonPath("$.debeCambiarCredencial").value(false));
+        return propia;
     }
 
     private ResultActions login(String usuario, String password) throws Exception {

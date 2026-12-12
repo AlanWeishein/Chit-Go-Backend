@@ -175,7 +175,7 @@ abstract class EmpleadosHttpBase {
     protected Cookie sesionConEmail(String email) throws Exception {
         Cookie sesion = enviar(post("/api/v1/auth/admin/login").contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpo(Map.of("email", email, "password", CONTRASENA))))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;
@@ -185,7 +185,7 @@ abstract class EmpleadosHttpBase {
     protected Cookie sesionDe(String nombre, String pin) throws Exception {
         Long usuarioId = usuarioDe(nombre);
         Cookie sesion = pin(usuarioId, pin, dispositivoDe(usuarioId))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;

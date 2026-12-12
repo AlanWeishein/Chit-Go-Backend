@@ -10,8 +10,8 @@ import java.util.Optional;
  */
 public enum FormatoDeImagen {
 
-    JPEG("jpg", "image/jpeg", "jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
-    PNG("png", "image/png", "png", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'});
+    JPEG("jpg", "image/jpeg", "jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}), // Firma de jpg
+    PNG("png", "image/png", "png", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}); // Firma de PNG
 
     private final String extension;
     private final String tipoMime;
@@ -27,7 +27,7 @@ public enum FormatoDeImagen {
 
     /** Vacío si los primeros bytes no son los de ninguno, o si el archivo es más corto que la firma. */
     public static Optional<FormatoDeImagen> detectar(byte[] contenido) {
-        return Arrays.stream(values()).filter(f -> f.empiezaCon(contenido)).findFirst();
+        return Arrays.stream(values()).filter(f -> f.empiezaCon(contenido)).findFirst(); // Lo que se usa es el volcado Hexadecimal y se busca los numeros magicos/firma unica que deja cada formato
     }
 
     /** El de la extensión del nombre guardado, como "jpg" o "png". */

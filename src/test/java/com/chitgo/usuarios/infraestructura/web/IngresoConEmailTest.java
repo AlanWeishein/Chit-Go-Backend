@@ -3,6 +3,7 @@ package com.chitgo.usuarios.infraestructura.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -38,6 +39,7 @@ import com.chitgo.usuarios.infraestructura.seguridad.CookieDeSesion;
 class IngresoConEmailTest {
 
     private static final String LOGIN = "/api/v1/auth/admin/login";
+    private static final String SESION = "/api/v1/auth/sesion";
     private static final String ADMIN = "admin@laesquina.test";
     private static final String DUENO = "dueno@laesquina.test";
     private static final String CONTRASENA = "Chitgo2026!";
@@ -58,48 +60,47 @@ class IngresoConEmailTest {
     }
 
     @Test
-    void elAdminEntraConSuEmailYContrasena() throws Exception {
-        // CP-11-01
-        Long admin = idDe(ADMIN);
-
+    void elAdminEntraConSuEmailYContrasenaYElLoginResponde204() throws Exception {
+        // CP-11-01. Desde la ST-46 el login no trae body: los datos se piden a /auth/sesion, que no trae el id.
         Cookie sesion = ingresar(ADMIN, CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(admin))
-                .andExpect(jsonPath("$.nombre").value("Admin La Esquina"))
-                .andExpect(jsonPath("$.rol").value("ADMIN"))
-                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, startsWith(CookieDeSesion.NOMBRE + "=")))
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(sesion).isNotNull();
         assertThat(sesion.isHttpOnly()).isTrue();
         assertThat(sesion.getMaxAge()).isEqualTo(10 * 60);
-        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+        mvc.perform(get(SESION).cookie(sesion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(admin))
+                .andExpect(jsonPath("$.nombre").value("Admin La Esquina"))
                 .andExpect(jsonPath("$.rol").value("ADMIN"))
-                .andExpect(jsonPath("$.local.nombre").value("La Esquina"));
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
     }
 
     @Test
     void elGerenteDuenoEntraSinLocal() throws Exception {
         // CP-11-02, del lado del back: sin local en la sesión, con 10 minutos.
         Cookie sesion = ingresar(DUENO, CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rol").value("GERENTE_DUENO"))
-                .andExpect(jsonPath("$.local").isEmpty())
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(sesion.getMaxAge()).isEqualTo(10 * 60);
-        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+        mvc.perform(get(SESION).cookie(sesion))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombre").value("Dueño La Esquina"))
-                .andExpect(jsonPath("$.local").isEmpty());
+                .andExpect(jsonPath("$.rol").value("GERENTE_DUENO"))
+                .andExpect(jsonPath("$.local").isEmpty())
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
     }
 
     @Test
     void elEmailNoDistingueMayusculasNiEspaciosAlBorde() throws Exception {
-        ingresar(" Admin@LaEsquina.test ", CONTRASENA).andExpect(status().isOk());
+        ingresar(" Admin@LaEsquina.test ", CONTRASENA).andExpect(status().isNoContent());
     }
 
     @Test
@@ -129,7 +130,7 @@ class IngresoConEmailTest {
     void entrarBienVuelveLosIntentosACero() throws Exception {
         jdbc.update("UPDATE usuario SET intentos_fallidos = 3 WHERE email = ?", ADMIN);
 
-        ingresar(ADMIN, CONTRASENA).andExpect(status().isOk());
+        ingresar(ADMIN, CONTRASENA).andExpect(status().isNoContent());
 
         assertThat(intentos(ADMIN)).isZero();
     }
@@ -265,10 +266,6 @@ class IngresoConEmailTest {
         String cuerpo = json.writeValueAsString(new Pedido(email, password));
         return mvc.perform(post(LOGIN).cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                 .contentType(MediaType.APPLICATION_JSON).content(cuerpo));
-    }
-
-    private Long idDe(String email) {
-        return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
     }
 
     private int intentos(String email) {

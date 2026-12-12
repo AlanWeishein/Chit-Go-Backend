@@ -537,7 +537,7 @@ class DisponibilidadDePlatosTest {
                 {"tokenStaff": "%s", "usuarioId": %d, "pin": "%s"}""".formatted(TOKEN_LA_ESQUINA, usuarioId, pin);
         Cookie sesion = enviar(post("/api/v1/auth/pin").cookie(dispositivo)
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;
@@ -547,7 +547,7 @@ class DisponibilidadDePlatosTest {
     private Cookie sesionDelAdmin() throws Exception {
         Cookie sesion = enviar(post("/api/v1/auth/admin/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"admin@laesquina.test\", \"password\": \"Chitgo2026!\"}"))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;

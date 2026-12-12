@@ -79,7 +79,7 @@ public class PlatosAdminController {
      * viene el campo, el servicio responde "Elegí una imagen"; si pesa más de 3 MB, Spring lo corta antes de llegar
      * acá y ManejadorDeErrores da el 400.
      */
-    @PostMapping(path = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(path = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE) // la imagen viaja como archivo, no como texto en base64
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public PlatoAdminDto cambiarImagen(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable("id") Long id, @RequestPart(name = "imagen", required = false) MultipartFile imagen)

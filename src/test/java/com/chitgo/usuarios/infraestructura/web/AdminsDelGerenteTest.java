@@ -51,11 +51,12 @@ class AdminsDelGerenteTest extends EmpleadosHttpBase {
         assertThat(fila.get("contrasena_provisoria")).isEqualTo(false);
 
         Cookie admin2 = ingresar("admin2@laesquina.test", PROVISORIA)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get("/api/v1/auth/sesion").cookie(admin2))
                 .andExpect(jsonPath("$.rol").value("ADMIN"))
                 .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
-                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true));
 
         // P-29: hasta elegir la suya, lo demás da 403 con CREDENCIAL_PROVISORIA.
         mvc.perform(get(EMPLEADOS).cookie(admin2))
@@ -64,9 +65,10 @@ class AdminsDelGerenteTest extends EmpleadosHttpBase {
 
         Cookie propia = enviar(post("/api/v1/auth/credencial").cookie(admin2).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpo(Map.of("password", "MiPropia2026", "passwordRepetida", "MiPropia2026"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get("/api/v1/auth/sesion").cookie(propia))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
         mvc.perform(get(EMPLEADOS).cookie(propia)).andExpect(status().isOk());
     }
 
@@ -132,7 +134,7 @@ class AdminsDelGerenteTest extends EmpleadosHttpBase {
         assertThat(accionesNuevas()).containsExactly("CREAR_ADMIN", "BAJA_ADMIN");
 
         activo(dueno, admin2, true).andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true));
-        ingresar("admin2@laesquina.test", PROVISORIA).andExpect(status().isOk());
+        ingresar("admin2@laesquina.test", PROVISORIA).andExpect(status().isNoContent());
         assertThat(accionesNuevas()).containsExactly("CREAR_ADMIN", "BAJA_ADMIN", "REACTIVAR_ADMIN");
     }
 
@@ -165,7 +167,7 @@ class AdminsDelGerenteTest extends EmpleadosHttpBase {
                 .andExpect(jsonPath("$.bloqueado").value(false));
         assertThat(jdbc.queryForObject("SELECT intentos_fallidos FROM usuario WHERE id = ?", Integer.class, admin))
                 .isZero();
-        ingresar(ADMIN_ESQUINA, CONTRASENA).andExpect(status().isOk());
+        ingresar(ADMIN_ESQUINA, CONTRASENA).andExpect(status().isNoContent());
         assertThat(accionesNuevas()).containsExactly("DESBLOQUEAR_ADMIN");
 
         // Desbloquear al que no está bloqueado responde 200 y no audita.

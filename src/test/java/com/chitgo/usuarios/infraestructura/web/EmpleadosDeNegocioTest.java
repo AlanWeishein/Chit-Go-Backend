@@ -141,7 +141,7 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
         Long pedro = crearMozo(admin, "Pedro", "pedro", "0000");
         Long usuario = usuarioDelEmpleado(pedro);
         Cookie dispositivo = dispositivoDe(usuario);
-        pin(usuario, "0000", dispositivo).andExpect(status().isOk());
+        pin(usuario, "0000", dispositivo).andExpect(status().isNoContent());
         Long pedido = pedidoServidoPor(pedro, usuario);
         int auditoriaDePedro = auditoriaDe(pedro);
         assertThat(auditoriaDePedro).isPositive();
@@ -202,7 +202,7 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
         reloj.avanzar(Duration.ofDays(1)); // al día siguiente vuelve sola
         mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
                 .andExpect(jsonPath("$.usuarios[*].nombre", hasItem("Ana")));
-        pin(usuarioDe("Ana"), "5678", dispositivo).andExpect(status().isOk());
+        pin(usuarioDe("Ana"), "5678", dispositivo).andExpect(status().isNoContent());
     }
 
     @Test
@@ -249,7 +249,7 @@ class EmpleadosDeNegocioTest extends EmpleadosHttpBase {
 
         mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
                 .andExpect(jsonPath("$.usuarios[*].nombre", hasItem("Ana")));
-        pin(usuarioDe("Ana"), "5678", dispositivoDe(usuarioDe("Ana"))).andExpect(status().isOk());
+        pin(usuarioDe("Ana"), "5678", dispositivoDe(usuarioDe("Ana"))).andExpect(status().isNoContent());
         mvc.perform(get(MESAS_SIN_MOZO).cookie(admin))
                 .andExpect(jsonPath("$[*].id", not(hasItem(mesa4.intValue()))));
         mvc.perform(get(EMPLEADOS + "/" + ana + "/ausencias").cookie(admin))

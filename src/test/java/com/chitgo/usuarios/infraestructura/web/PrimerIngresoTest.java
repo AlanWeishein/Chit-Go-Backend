@@ -133,31 +133,36 @@ class PrimerIngresoTest {
 
     @Test
     void elMozoEligePinYContrasenaYDespuesEntra() throws Exception {
-        // CP-12-01, con la contraseña de P-32b: se guardan, la marca se apaga y la otra ruta ya no da 403.
+        // CP-12-01, con la contraseña de P-32b: se guardan, la marca se apaga y la otra ruta ya no da 403. Desde la
+        // ST-46 responde 204 con la cookie nueva, y la sesión se pide a /auth/sesion.
         Long juan = idDe("Juan");
         Cookie sesion = sesionDeMozoConProvisoria();
 
         Cookie nueva = elegir(sesion, "4321", "4321", CONTRASENA_NUEVA, CONTRASENA_NUEVA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
-                .andExpect(jsonPath("$.rol").value("MOZO"))
-                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(nueva).isNotNull();
         assertThat(nueva.isHttpOnly()).isTrue();
+        assertThat(nueva.getValue()).isNotEqualTo(sesion.getValue());
         assertThat(debeCambiar(juan)).isFalse();
         mvc.perform(get(OTRA_RUTA).cookie(nueva)).andExpect(status().isNotFound());
-        mvc.perform(get(SESION).cookie(nueva)).andExpect(jsonPath("$.debeCambiarCredencial").value(false));
+        sesion(nueva)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("MOZO"))
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
 
         // Con la contraseña nueva habilita el dispositivo, y con el PIN nuevo entra. Los provisorios ya no sirven.
         habilitar("juan", CONTRASENA).andExpect(status().isUnauthorized());
         Cookie dispositivo = cookieDeDispositivo("juan", CONTRASENA_NUEVA);
         pin(juan, "1234", dispositivo).andExpect(status().isUnauthorized());
-        pin(juan, "4321", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
+        Cookie conElPinNuevo = pin(juan, "4321", dispositivo)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(conElPinNuevo).andExpect(jsonPath("$.debeCambiarCredencial").value(false));
     }
 
     @Test
@@ -166,7 +171,7 @@ class PrimerIngresoTest {
         Long juan = idDe("Juan");
         Cookie sesion = sesionDeMozoConProvisoria();
 
-        elegir(sesion, "4321", "4321", null, null).andExpect(status().isOk());
+        elegir(sesion, "4321", "4321", null, null).andExpect(status().isNoContent());
 
         assertThat(debeCambiar(juan)).isFalse();
         cookieDeDispositivo("juan", CONTRASENA);
@@ -178,11 +183,11 @@ class PrimerIngresoTest {
         // BCrypt y no el texto. Los logs se revisan a mano.
         Long juan = idDe("Juan");
         Cookie sesion = sesionDeMozoConProvisoria();
-        elegir(sesion, "86420", "86420", CONTRASENA_NUEVA, CONTRASENA_NUEVA).andExpect(status().isOk());
+        elegir(sesion, "86420", "86420", CONTRASENA_NUEVA, CONTRASENA_NUEVA).andExpect(status().isNoContent());
 
         Cookie dispositivo = cookieDeDispositivo("juan", CONTRASENA_NUEVA);
         for (int i = 0; i < 3; i++) {
-            pin(juan, "86420", dispositivo).andExpect(status().isOk());
+            pin(juan, "86420", dispositivo).andExpect(status().isNoContent());
         }
 
         assertThat(pinHash(juan)).startsWith("$2").doesNotContain("86420");
@@ -196,14 +201,18 @@ class PrimerIngresoTest {
         Long carla = idDe("Carla");
         marcar(carla);
         Cookie sesion = pin(carla, "2468", null)
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(sesion).andExpect(jsonPath("$.debeCambiarCredencial").value(true));
 
-        elegir(sesion, "8642", "8642", null, null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rol").value("CAJA"));
+        Cookie nueva = elegir(sesion, "8642", "8642", null, null)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(nueva)
+                .andExpect(jsonPath("$.rol").value("CAJA"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
 
-        pin(carla, "8642", null).andExpect(status().isOk());
+        pin(carla, "8642", null).andExpect(status().isNoContent());
     }
 
     @Test
@@ -211,17 +220,20 @@ class PrimerIngresoTest {
         Long admin = idDeEmail("admin@laesquina.test");
         marcar(admin);
         Cookie sesion = ingresarConEmail("admin@laesquina.test", CONTRASENA)
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(sesion).andExpect(jsonPath("$.debeCambiarCredencial").value(true));
         mvc.perform(get(OTRA_RUTA).cookie(sesion)).andExpect(status().isForbidden());
 
-        elegir(sesion, null, null, CONTRASENA_NUEVA, CONTRASENA_NUEVA)
-                .andExpect(status().isOk())
+        Cookie nueva = elegir(sesion, null, null, CONTRASENA_NUEVA, CONTRASENA_NUEVA)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(nueva)
                 .andExpect(jsonPath("$.rol").value("ADMIN"))
                 .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
 
         ingresarConEmail("admin@laesquina.test", CONTRASENA).andExpect(status().isUnauthorized());
-        ingresarConEmail("admin@laesquina.test", CONTRASENA_NUEVA).andExpect(status().isOk());
+        ingresarConEmail("admin@laesquina.test", CONTRASENA_NUEVA).andExpect(status().isNoContent());
     }
 
     @Test
@@ -231,12 +243,13 @@ class PrimerIngresoTest {
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         Cookie nueva = elegir(sesion, null, null, CONTRASENA_NUEVA, CONTRASENA_NUEVA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rol").value("GERENTE_DUENO"))
-                .andExpect(jsonPath("$.local").isEmpty())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(nueva.getMaxAge()).isEqualTo(10 * 60);
+        sesion(nueva)
+                .andExpect(jsonPath("$.rol").value("GERENTE_DUENO"))
+                .andExpect(jsonPath("$.local").isEmpty());
     }
 
     // --- Lo que se rechaza, sin guardar nada
@@ -345,14 +358,14 @@ class PrimerIngresoTest {
         elegir(sesion, "8642", "8642", null, null)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Tu credencial no es provisoria."));
-        pin(carla, "2468", null).andExpect(status().isOk());
+        pin(carla, "2468", null).andExpect(status().isNoContent());
     }
 
     @Test
     void elegirlaDosVecesDa409() throws Exception {
         // La segunda vez, con el token viejo que todavía dice provisoria: la marca se mira en la base.
         Cookie sesion = sesionDeMozoConProvisoria();
-        elegir(sesion, "4321", "4321", null, null).andExpect(status().isOk());
+        elegir(sesion, "4321", "4321", null, null).andExpect(status().isNoContent());
 
         elegir(sesion, "9876", "9876", null, null).andExpect(status().isConflict());
     }
@@ -364,10 +377,15 @@ class PrimerIngresoTest {
         Long juan = idDe("Juan");
         marcar(juan);
         Cookie dispositivo = cookieDeDispositivo("juan", CONTRASENA);
-        return pin(juan, "1234", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+        Cookie sesion = pin(juan, "1234", dispositivo)
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        sesion(sesion).andExpect(jsonPath("$.debeCambiarCredencial").value(true));
+        return sesion;
+    }
+
+    private ResultActions sesion(Cookie sesion) throws Exception {
+        return mvc.perform(get(SESION).cookie(sesion));
     }
 
     private ResultActions elegir(Cookie sesion, String pin, String pinRepetido, String password,
@@ -383,7 +401,7 @@ class PrimerIngresoTest {
 
     private Cookie cookieDeDispositivo(String nombreUsuario, String password) throws Exception {
         return habilitar(nombreUsuario, password)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
     }
 

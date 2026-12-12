@@ -158,10 +158,11 @@ class RenovacionDeSesionTest {
         cambiarT(20);
         Instant login = reloj.ahora();
         Cookie sesion = pin(idDe("Carla"), "2468", null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiraEn").value(login.plus(UNA_HORA).toString()))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion.getMaxAge()).isEqualTo((int) UNA_HORA.toSeconds());
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(jsonPath("$.expiraEn").value(login.plus(UNA_HORA).toString()));
 
         // A los 55 minutos el front lee expiraEn sin renovar, para el aviso de P-08e.
         reloj.avanzar(Duration.ofMinutes(55));
@@ -204,7 +205,7 @@ class RenovacionDeSesionTest {
     void conElPutDelAdminElMozoPasaAQuinceYCajaSigueEnUnaHora() throws Exception {
         // CU-30 de punta a punta (ST-43): Juan y Carla ya entraron, y el Admin cambia el T por la API.
         Cookie juan = sesionDeJuan();
-        Cookie carla = pin(idDe("Carla"), "2468", null).andExpect(status().isOk())
+        Cookie carla = pin(idDe("Carla"), "2468", null).andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         Cookie admin = ingresarConEmail("admin@laesquina.test");
         Cookie xsrf = xsrf();
@@ -300,7 +301,7 @@ class RenovacionDeSesionTest {
         Cookie deCarla = pin(idDe("Carla"), "2468", null).andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         MockHttpServletResponse respuesta = pin(idDe("Hugo"), "1357", deCarla)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse();
 
         assertThat(cookiesDeSesion(respuesta)).hasSize(1);
@@ -318,10 +319,10 @@ class RenovacionDeSesionTest {
         Cookie dispositivo = mvc.perform(post("/api/v1/auth/mozo/login").cookie(xsrf)
                         .header("X-XSRF-TOKEN", xsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
         return pin(idDe("Juan"), "1234", dispositivo)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
     }
 
@@ -356,7 +357,7 @@ class RenovacionDeSesionTest {
         String cuerpo = json.writeValueAsString(Map.of("email", email, "password", CONTRASENA));
         return mvc.perform(post("/api/v1/auth/admin/login").cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
     }
 
