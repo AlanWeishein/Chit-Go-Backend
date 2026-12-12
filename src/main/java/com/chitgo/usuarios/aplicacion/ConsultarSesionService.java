@@ -43,7 +43,7 @@ public class ConsultarSesionService {
                     .orElseThrow(() -> new SinSesionException("El local de la sesión no existe"));
         }
 
-        return new SesionDto(usuario.getId(), usuario.getNombre(), sesion.rol(), local,
+        return new SesionDto(usuario.getNombre(), sesion.rol(), local,
                 sesion.debeCambiarCredencial(), usuario.isContrasenaProvisoria(), sesion.expiraEn());
     }
 }

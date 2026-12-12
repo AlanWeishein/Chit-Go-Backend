@@ -26,11 +26,11 @@ import org.springframework.boot.convert.DurationUnit;
  */
 @ConfigurationProperties("chitgo.reglas")
 public record ReglasDelNegocio(
-        @DurationUnit(ChronoUnit.SECONDS) @DefaultValue("180s") Duration demoraDelPedido,
-        @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("1h") Duration sesionDeCaja,
+        @DurationUnit(ChronoUnit.SECONDS) @DefaultValue("180s") Duration demoraDelPedido, // el tiempo de demora aca es donde se asigna
+        @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("1h") Duration sesionDeCaja, // lo que dura una sesion de caja
         @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("10m") Duration sesionSinLocal,
-        @DurationUnit(ChronoUnit.DAYS) @DefaultValue("7d") Duration vigenciaDelDispositivo,
-        @DefaultValue("5") int intentosParaBloquear,
+        @DurationUnit(ChronoUnit.DAYS) @DefaultValue("7d") Duration vigenciaDelDispositivo, // aca es donde se puede cambiar la duracion de la cookie de dispositivo
+        @DefaultValue("5") int intentosParaBloquear, // la cantidad de intentos permitidos
         @DefaultValue(ReglasDelNegocio.ZONA_POR_DEFECTO) ZoneId zonaHoraria) {
 
     /** Está aparte porque el {@code zone} del {@code cron} de AlertaDeMesaSinMozoProgramada la necesita constante. */

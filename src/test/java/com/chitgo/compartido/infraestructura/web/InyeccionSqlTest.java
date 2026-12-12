@@ -638,7 +638,7 @@ class InyeccionSqlTest {
     private Cookie sesionConEmail(String email) throws Exception {
         Cookie sesion = mvc.perform(enviar(post("/api/v1/auth/admin/login"),
                         Map.of("email", email, "password", CONTRASENA)))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;
@@ -648,7 +648,7 @@ class InyeccionSqlTest {
     private Cookie sesionDeCarla() throws Exception {
         Cookie sesion = mvc.perform(enviar(post("/api/v1/auth/pin"),
                         Map.of("tokenStaff", TOKEN_LA_ESQUINA, "usuarioId", idDe("Carla"), "pin", "2468")))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(sesion).isNotNull();
         return sesion;

@@ -1,6 +1,7 @@
 package com.chitgo.usuarios.infraestructura.web;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -62,9 +63,15 @@ public class AutenticacionController {
         this.cookieDeDispositivo = cookieDeDispositivo;
     }
 
-    /** Deja la cookie con el JWT y devuelve lo mismo que /auth/sesion. El mozo, además, necesita la de dispositivo. */
+    /**
+     * Responde 204 sin cuerpo y solo deja la cookie con el JWT: los datos se piden a GET /auth/sesion. El mozo,
+     * además, necesita la de dispositivo.
+     */
     @PostMapping("/pin")
-    public ResponseEntity<SesionDto> pin(@Valid @RequestBody IngresoConPinDto pedido,
+    @ApiResponse(responseCode = "204",
+            description = "Entró. Sin cuerpo: la sesión queda en la cookie chitgo_sesion y los datos se piden a "
+                    + "GET /auth/sesion.")
+    public ResponseEntity<Void> pin(@Valid @RequestBody IngresoConPinDto pedido,
             @CookieValue(name = CookieDeDispositivo.NOMBRE, required = false) String habilitacion) {
         ResultadoDeIngreso resultado = ingresarConPin.ingresar(pedido.tokenStaff(), pedido.usuarioId(), pedido.pin(),
                 habilitacion);
@@ -73,17 +80,20 @@ public class AutenticacionController {
 
     /**
      * Usuario y contraseña del mozo (P-32). Deja dos cookies: la de dispositivo, para que los próximos 7 días entre
-     * con el PIN, y la de sesión, para que hoy entre sin el PIN (ST-37). Devuelve lo mismo que /auth/pin.
+     * con el PIN, y la de sesión, para que hoy entre sin el PIN (ST-37). Responde 204 sin cuerpo, como /auth/pin.
      */
     @PostMapping("/mozo/login")
-    public ResponseEntity<SesionDto> mozoLogin(@Valid @RequestBody IngresoDeMozoDto pedido) {
+    @ApiResponse(responseCode = "204",
+            description = "Entró. Sin cuerpo: deja la cookie de dispositivo y la de sesión, y los datos se piden a "
+                    + "GET /auth/sesion.")
+    public ResponseEntity<Void> mozoLogin(@Valid @RequestBody IngresoDeMozoDto pedido) {
         ResultadoDeHabilitacion resultado = habilitarDispositivo.habilitar(pedido.tokenStaff(),
                 pedido.nombreUsuario(), pedido.password());
         ResultadoDeIngreso ingreso = resultado.ingreso();
-        return ResponseEntity.ok()
+        return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookieDeDispositivo.crear(resultado.tokenDeDispositivo()).toString())
                 .header(HttpHeaders.SET_COOKIE, cookieDeSesion.crear(ingreso.token(), ingreso.duracion()).toString())
-                .body(ingreso.sesion());
+                .build();
     }
 
     /**
@@ -98,18 +108,24 @@ public class AutenticacionController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    /** Admin y Gerente/Dueño (P-12). Como el de PIN: deja la cookie y devuelve lo mismo que /auth/sesion. */
+    /** Admin y Gerente/Dueño (P-12). Como el de PIN: responde 204 sin cuerpo y solo deja la cookie. */
     @PostMapping("/admin/login")
-    public ResponseEntity<SesionDto> adminLogin(@Valid @RequestBody IngresoConEmailDto pedido) {
+    @ApiResponse(responseCode = "204",
+            description = "Entró. Sin cuerpo: la sesión queda en la cookie chitgo_sesion y los datos se piden a "
+                    + "GET /auth/sesion.")
+    public ResponseEntity<Void> adminLogin(@Valid @RequestBody IngresoConEmailDto pedido) {
         return conCookie(ingresarConEmail.ingresar(pedido.email(), pedido.password()));
     }
 
     /**
      * Primer ingreso o después de un blanqueo (P-29, P-30, P-31 y P-32b). Pide la sesión que abrió el login con
-     * la credencial provisoria. Deja una cookie nueva, ya sin la marca, y devuelve lo mismo que /auth/sesion.
+     * la credencial provisoria. Deja una cookie nueva, ya sin la marca, y responde 204 sin cuerpo.
      */
     @PostMapping("/credencial")
-    public ResponseEntity<SesionDto> credencial(@AuthenticationPrincipal UsuarioAutenticado usuario,
+    @ApiResponse(responseCode = "204",
+            description = "Credencial guardada. Sin cuerpo: deja una cookie de sesión nueva y los datos se piden a "
+                    + "GET /auth/sesion.")
+    public ResponseEntity<Void> credencial(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @Valid @RequestBody CambioDeCredencialDto pedido) {
         return conCookie(elegirCredencial.elegir(usuario.usuarioId(), pedido.pin(), pedido.pinRepetido(),
                 pedido.password(), pedido.passwordRepetida()));
@@ -133,9 +149,9 @@ public class AutenticacionController {
                 .build();
     }
 
-    private ResponseEntity<SesionDto> conCookie(ResultadoDeIngreso resultado) {
-        return ResponseEntity.ok()
+    private ResponseEntity<Void> conCookie(ResultadoDeIngreso resultado) {
+        return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookieDeSesion.crear(resultado.token(), resultado.duracion()).toString())
-                .body(resultado.sesion());
+                .build();
     }
 }

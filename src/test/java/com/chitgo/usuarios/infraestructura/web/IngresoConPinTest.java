@@ -5,9 +5,11 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,6 +45,7 @@ class IngresoConPinTest {
 
     private static final String STAFF = "/api/v1/public/staff/";
     private static final String PIN = "/api/v1/auth/pin";
+    private static final String SESION = "/api/v1/auth/sesion";
     private static final String TOKEN_LA_ESQUINA = "83f39b25-deac-4fde-80cc-4cfdf8117713";
     private static final String TOKEN_EL_PUERTO = "de076a51-1fbd-46f5-98c5-c895ce59a007";
     private static final String BLOQUEADO = "Tu usuario está bloqueado. Pedile al Admin que te blanquee el PIN.";
@@ -116,34 +120,54 @@ class IngresoConPinTest {
 
     @Test
     void juanEntraConSuPin() throws Exception {
-        // CP-10-01
+        // CP-10-01. Desde la ST-46 el login responde 204 y los datos se piden a /auth/sesion.
         Long juan = idDe("Juan", "La Esquina");
 
         Cookie sesion = ingresar(TOKEN_LA_ESQUINA, juan, "1234")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
-                .andExpect(jsonPath("$.nombre").value("Juan"))
-                .andExpect(jsonPath("$.rol").value("MOZO"))
-                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(sesion).isNotNull();
         assertThat(sesion.isHttpOnly()).isTrue();
         assertThat(sesion.getMaxAge()).isEqualTo(10 * 60);
         // Con esa cookie ya tiene sesión de Mozo.
-        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+        mvc.perform(get(SESION).cookie(sesion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
-                .andExpect(jsonPath("$.rol").value("MOZO"));
+                .andExpect(jsonPath("$.nombre").value("Juan"))
+                .andExpect(jsonPath("$.rol").value("MOZO"))
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
     }
 
     @Test
-    void cajaYCocinaTambienEntranConPin() throws Exception {
-        // CP-10-02
-        ingresar(TOKEN_LA_ESQUINA, idDe("Carla", "La Esquina"), "2468").andExpect(status().isOk())
-                .andExpect(jsonPath("$.rol").value("CAJA"));
-        ingresar(TOKEN_LA_ESQUINA, idDe("Hugo", "La Esquina"), "1357").andExpect(status().isOk())
+    void cajaEntraConPinYElLoginResponde204() throws Exception {
+        // CP-10-02, con Carla.
+        Cookie sesion = ingresar(TOKEN_LA_ESQUINA, idDe("Carla", "La Esquina"), "2468")
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, startsWith(CookieDeSesion.NOMBRE + "=")))
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Carla"))
+                .andExpect(jsonPath("$.rol").value("CAJA"))
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
+    }
+
+    @Test
+    void cocinaTambienEntraConPin() throws Exception {
+        // CP-10-02, con Hugo.
+        Cookie sesion = ingresar(TOKEN_LA_ESQUINA, idDe("Hugo", "La Esquina"), "1357")
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rol").value("COCINA"));
     }
 
@@ -166,7 +190,7 @@ class IngresoConPinTest {
         Long juan = idDe("Juan", "La Esquina");
         jdbc.update("UPDATE usuario SET intentos_fallidos = 2 WHERE id = ?", juan);
 
-        ingresar(TOKEN_LA_ESQUINA, juan, "1234").andExpect(status().isOk());
+        ingresar(TOKEN_LA_ESQUINA, juan, "1234").andExpect(status().isNoContent());
 
         assertThat(intentos(juan)).isZero();
     }

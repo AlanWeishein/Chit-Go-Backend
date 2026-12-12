@@ -127,9 +127,7 @@ class BlanqueoYAusenciaEnElLoginTest {
         // El PIN de antes ya no sirve, y con el provisorio entra, pero solo puede elegir la credencial.
         pin(juan, "1234", dispositivo).andExpect(status().isUnauthorized());
         Cookie sesion = pin(juan, "0000", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
-                .andExpect(jsonPath("$.contrasenaProvisoria").value(false))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(intentos(juan)).isZero();
         mvc.perform(get(OTRA_RUTA).cookie(sesion))
@@ -140,10 +138,11 @@ class BlanqueoYAusenciaEnElLoginTest {
                 .andExpect(jsonPath("$.contrasenaProvisoria").value(false));
 
         // Después de un blanqueo alcanza con el PIN: la contraseña no se le vuelve a pedir.
-        elegir(sesion, "4321", null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false));
-        pin(juan, "4321", dispositivo).andExpect(status().isOk());
+        Cookie nueva = elegir(sesion, "4321", null)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get(SESION).cookie(nueva)).andExpect(jsonPath("$.debeCambiarCredencial").value(false));
+        pin(juan, "4321", dispositivo).andExpect(status().isNoContent());
     }
 
     @Test
@@ -275,9 +274,10 @@ class BlanqueoYAusenciaEnElLoginTest {
         // Al día siguiente vuelve sola, sin que nadie toque la ausencia.
         reloj.avanzar(Duration.ofDays(1));
         enLaLista(true);
-        pin(ana, "5678", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nombre").value("Ana"));
+        Cookie sesion = pin(ana, "5678", dispositivo)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get(SESION).cookie(sesion)).andExpect(jsonPath("$.nombre").value("Ana"));
         assertThat(intentos(ana)).isZero();
     }
 
@@ -286,7 +286,7 @@ class BlanqueoYAusenciaEnElLoginTest {
         ausencia("Ana", hoy().plusDays(1), hoy().plusDays(5));
 
         enLaLista(true);
-        pin(usuarioDe("Ana"), "5678", cookieDeDispositivo("ana", CONTRASENA)).andExpect(status().isOk());
+        pin(usuarioDe("Ana"), "5678", cookieDeDispositivo("ana", CONTRASENA)).andExpect(status().isNoContent());
     }
 
     @Test
@@ -302,7 +302,7 @@ class BlanqueoYAusenciaEnElLoginTest {
 
         mvc.perform(get(STAFF + TOKEN_LA_ESQUINA))
                 .andExpect(jsonPath("$.usuarios[*].nombre").value(contains("Ana", "Carla", "Juan")));
-        pin(usuarioDe("Carla"), "2468", null).andExpect(status().isOk());
+        pin(usuarioDe("Carla"), "2468", null).andExpect(status().isNoContent());
     }
 
     // --- contrasenaProvisoria en el login y en /auth/credencial
@@ -316,11 +316,11 @@ class BlanqueoYAusenciaEnElLoginTest {
                 juan);
 
         Cookie sesion = pin(juan, "1234", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
-                .andExpect(jsonPath("$.contrasenaProvisoria").value(true))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
-        mvc.perform(get(SESION).cookie(sesion)).andExpect(jsonPath("$.contrasenaProvisoria").value(true));
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+                .andExpect(jsonPath("$.contrasenaProvisoria").value(true));
 
         elegir(sesion, "4321", null)
                 .andExpect(status().isBadRequest())
@@ -329,18 +329,21 @@ class BlanqueoYAusenciaEnElLoginTest {
         assertThat(pinHash(juan)).isEqualTo(hashDeLaSeed(juan, "pin_hash"));
 
         Cookie nueva = elegir(sesion, "4321", CONTRASENA_NUEVA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
-                .andExpect(jsonPath("$.contrasenaProvisoria").value(false))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         assertThat(provisoria(juan)).isFalse();
-        mvc.perform(get(SESION).cookie(nueva)).andExpect(jsonPath("$.contrasenaProvisoria").value(false));
-        habilitar("juan", CONTRASENA_NUEVA).andExpect(status().isOk());
+        mvc.perform(get(SESION).cookie(nueva))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.contrasenaProvisoria").value(false));
+        habilitar("juan", CONTRASENA_NUEVA).andExpect(status().isNoContent());
     }
 
     @Test
     void cajaYElAdminTienenContrasenaProvisoriaEnFalse() throws Exception {
-        pin(usuarioDe("Carla"), "2468", null).andExpect(jsonPath("$.contrasenaProvisoria").value(false));
+        Cookie carla = pin(usuarioDe("Carla"), "2468", null)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        mvc.perform(get(SESION).cookie(carla)).andExpect(jsonPath("$.contrasenaProvisoria").value(false));
         Cookie admin = sesionDelAdmin();
         mvc.perform(get(SESION).cookie(admin)).andExpect(jsonPath("$.contrasenaProvisoria").value(false));
     }
@@ -380,7 +383,7 @@ class BlanqueoYAusenciaEnElLoginTest {
         String cuerpo = json.writeValueAsString(Map.of("email", "admin@laesquina.test", "password", CONTRASENA));
         return mvc.perform(post("/api/v1/auth/admin/login").cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
     }
 
@@ -397,7 +400,7 @@ class BlanqueoYAusenciaEnElLoginTest {
 
     private Cookie cookieDeDispositivo(String nombreUsuario, String password) throws Exception {
         return habilitar(nombreUsuario, password)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
     }
 

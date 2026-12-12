@@ -13,7 +13,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,16 +27,13 @@ import com.chitgo.compartido.dominio.RelojDePrueba;
 import com.chitgo.usuarios.aplicacion.dto.SesionDto;
 import com.chitgo.usuarios.aplicacion.dto.StaffDto;
 import com.chitgo.usuarios.dominio.CredencialNuevaInvalidaException;
-import com.chitgo.usuarios.dominio.DatosDeSesion;
 import com.chitgo.usuarios.dominio.Local;
 import com.chitgo.usuarios.dominio.Rol;
-import com.chitgo.usuarios.dominio.TokenLeido;
 import com.chitgo.usuarios.dominio.Usuario;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 import com.chitgo.usuarios.dominio.UsuarioOContrasenaIncorrectosException;
 import com.chitgo.usuarios.dominio.puertos.CodificadorDeClaves;
 import com.chitgo.usuarios.dominio.puertos.EmisorDeHabilitaciones;
-import com.chitgo.usuarios.dominio.puertos.EmisorDeTokens;
 import com.chitgo.usuarios.dominio.puertos.LocalRepository;
 import com.chitgo.usuarios.dominio.puertos.UsuarioRepository;
 
@@ -198,17 +194,20 @@ class LoginConAusenciaYContrasenaProvisoriaTest {
     // --- contrasenaProvisoria en la sesión
 
     @Test
-    void la_sesion_de_un_login_lleva_la_contrasena_provisoria_del_usuario() {
+    void auth_sesion_lleva_la_contrasena_provisoria_del_usuario() {
+        // Antes lo miraba la respuesta del login; desde la ST-46 la sesión sale solo de GET /auth/sesion.
         Usuario pedro = mozoNuevo();
-        EmisorDeTokens emisor = mock(EmisorDeTokens.class);
-        when(emisor.emitir(any(DatosDeSesion.class), any(Duration.class))).thenReturn("jwt");
-        when(emisor.leer("jwt")).thenReturn(new TokenLeido(null, AHORA.plusSeconds(600), AHORA));
+        when(usuarios.buscarPorId(20L)).thenReturn(Optional.of(pedro));
+        when(usuarios.buscarPorId(10L)).thenReturn(Optional.of(juan));
 
-        SesionDto sesion = new AperturaDeSesion(emisor, ReglasDePrueba.DE_HOY).abrir(pedro, laEsquina).sesion();
+        SesionDto dePedro = new ConsultarSesionService(usuarios, locales)
+                .consultar(new UsuarioAutenticado(20L, "MOZO", 1L, true, AHORA.plusSeconds(600)));
+        SesionDto deJuan = new ConsultarSesionService(usuarios, locales)
+                .consultar(new UsuarioAutenticado(10L, "MOZO", 1L, false, AHORA.plusSeconds(600)));
 
-        assertTrue(sesion.debeCambiarCredencial());
-        assertTrue(sesion.contrasenaProvisoria());
-        assertFalse(new AperturaDeSesion(emisor, ReglasDePrueba.DE_HOY).abrir(juan, laEsquina).sesion().contrasenaProvisoria());
+        assertTrue(dePedro.debeCambiarCredencial());
+        assertTrue(dePedro.contrasenaProvisoria());
+        assertFalse(deJuan.contrasenaProvisoria());
     }
 
     @Test

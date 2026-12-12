@@ -61,7 +61,7 @@ public class IngresarConEmailService {
                 .filter(u -> u.getRol().entraConEmail())
                 .orElse(null);
         if (usuario == null) {
-            codificador.verificar(password, hashDeRelleno);
+            codificador.verificar(password, hashDeRelleno); // aca el hash de relleno tiene el mismo motivo de siempre no saber si el usuario existe o no sacandolo por tiempo
             throw new CredencialesIncorrectasException();
         }
 
@@ -74,13 +74,13 @@ public class IngresarConEmailService {
         if (!coincide) {
             usuario.registrarIntentoFallido(reglas.intentosParaBloquear());
             throw new CredencialesIncorrectasException();
-        }
+        } // bloqueado responde igual, sin 423
         usuario.registrarIngreso();
 
         // El local sale de la fila del usuario. El Gerente/Dueño no tiene.
         Local local = usuario.getLocalId() != null
                 ? locales.buscarPorId(usuario.getLocalId()).orElseThrow()
                 : null;
-        return apertura.abrir(usuario, local);
+        return apertura.abrir(usuario, local); // Gerente sin local
     }
 }

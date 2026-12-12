@@ -57,6 +57,7 @@ class IngresoDeMozoTest {
     private static final String LOGIN = "/api/v1/auth/mozo/login";
     private static final String PIN = "/api/v1/auth/pin";
     private static final String DISPOSITIVO = "/api/v1/auth/dispositivo";
+    private static final String SESION = "/api/v1/auth/sesion";
     private static final String TOKEN_LA_ESQUINA = "83f39b25-deac-4fde-80cc-4cfdf8117713";
     private static final String TOKEN_EL_PUERTO = "de076a51-1fbd-46f5-98c5-c895ce59a007";
     private static final String CONTRASENA = "Chitgo2026!";
@@ -97,17 +98,13 @@ class IngresoDeMozoTest {
     // --- POST /auth/mozo/login
 
     @Test
-    void juanHabilitaElDispositivoConSuUsuarioYContrasena() throws Exception {
-        // ST-37: deja las dos cookies y devuelve la sesión, lo mismo que /auth/pin.
+    void juanHabilitaElDispositivoConSuUsuarioYContrasenaYElLoginResponde204() throws Exception {
+        // ST-37: deja las dos cookies. Desde la ST-46 responde 204, como /auth/pin, y la sesión se pide aparte.
         Long juan = idDe("Juan", "La Esquina");
 
         MockHttpServletResponse respuesta = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
-                .andExpect(jsonPath("$.nombre").value("Juan"))
-                .andExpect(jsonPath("$.rol").value("MOZO"))
-                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""))
                 .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, hasItem(allOf(
                         startsWith(CookieDeDispositivo.NOMBRE + "="), containsString("Path=/api/v1/auth"),
                         containsString("SameSite=Strict")))))
@@ -126,6 +123,13 @@ class IngresoDeMozoTest {
         // El T del local, como con el PIN (RNF-14).
         assertThat(sesion.getMaxAge()).isEqualTo(60 * jdbc.queryForObject(
                 "SELECT minutos_inactividad_sesion FROM local WHERE nombre = 'La Esquina'", Integer.class));
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Juan"))
+                .andExpect(jsonPath("$.rol").value("MOZO"))
+                .andExpect(jsonPath("$.local.nombre").value("La Esquina"))
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(false))
+                .andExpect(jsonPath("$.id").doesNotExist());
         // La de dispositivo sigue sirviendo para el PIN de los próximos días.
         dispositivo(dispositivo).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(juan));
     }
@@ -133,15 +137,13 @@ class IngresoDeMozoTest {
     @Test
     void despuesDeLaContrasenaJuanYaTieneSesionSinPasarPorElPin() throws Exception {
         // ST-37: el día que pone la contraseña no le pide el PIN.
-        Long juan = idDe("Juan", "La Esquina");
-
         Cookie sesion = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
-        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+        mvc.perform(get(SESION).cookie(sesion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
+                .andExpect(jsonPath("$.nombre").value("Juan"))
                 .andExpect(jsonPath("$.rol").value("MOZO"));
     }
 
@@ -153,14 +155,13 @@ class IngresoDeMozoTest {
                 juan);
 
         Cookie sesion = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
-                .andExpect(jsonPath("$.contrasenaProvisoria").value(true))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
-        mvc.perform(get("/api/v1/auth/sesion").cookie(sesion))
+        mvc.perform(get(SESION).cookie(sesion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.debeCambiarCredencial").value(true));
+                .andExpect(jsonPath("$.debeCambiarCredencial").value(true))
+                .andExpect(jsonPath("$.contrasenaProvisoria").value(true));
     }
 
     @Test
@@ -170,12 +171,14 @@ class IngresoDeMozoTest {
         Cookie dispositivo = cookieDeDispositivo("juan");
 
         Cookie sesion = pin(juan, "1234", dispositivo)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
-                .andExpect(jsonPath("$.rol").value("MOZO"))
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(sesion).isNotNull();
+        mvc.perform(get(SESION).cookie(sesion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Juan"))
+                .andExpect(jsonPath("$.rol").value("MOZO"));
     }
 
     @Test
@@ -202,7 +205,7 @@ class IngresoDeMozoTest {
         Cookie dispositivo = cookieDeDispositivo("juan");
 
         reloj.avanzar(SIETE_DIAS.minusSeconds(1));
-        pin(juan, "1234", dispositivo).andExpect(status().isOk());
+        pin(juan, "1234", dispositivo).andExpect(status().isNoContent());
         dispositivo(dispositivo).andExpect(status().isOk());
 
         reloj.avanzar(Duration.ofSeconds(2));
@@ -220,7 +223,7 @@ class IngresoDeMozoTest {
         pin(idDe("Juan", "La Esquina"), "1234", deAna)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("CONTRASENA_REQUERIDA"));
-        pin(idDe("Ana", "La Esquina"), "5678", deAna).andExpect(status().isOk());
+        pin(idDe("Ana", "La Esquina"), "5678", deAna).andExpect(status().isNoContent());
     }
 
     @Test
@@ -246,8 +249,8 @@ class IngresoDeMozoTest {
 
     @Test
     void cajaYCocinaNoNecesitanLaCookieDeDispositivo() throws Exception {
-        pin(idDe("Carla", "La Esquina"), "2468", null).andExpect(status().isOk());
-        pin(idDe("Hugo", "La Esquina"), "1357", null).andExpect(status().isOk());
+        pin(idDe("Carla", "La Esquina"), "2468", null).andExpect(status().isNoContent());
+        pin(idDe("Hugo", "La Esquina"), "1357", null).andExpect(status().isNoContent());
     }
 
     @Test
@@ -329,7 +332,7 @@ class IngresoDeMozoTest {
         Long juan = idDe("Juan", "La Esquina");
         jdbc.update("UPDATE usuario SET intentos_fallidos = 3 WHERE id = ?", juan);
 
-        habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA).andExpect(status().isOk());
+        habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA).andExpect(status().isNoContent());
 
         assertThat(intentos(juan)).isZero();
     }
@@ -359,18 +362,21 @@ class IngresoDeMozoTest {
 
     @Test
     void elUsuarioEsUnicoDentroDelLocalDelQr() throws Exception {
-        // Los dos locales tienen un "juan": el QR decide cuál es.
-        habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(idDe("Juan", "La Esquina")));
-        habilitar(TOKEN_EL_PUERTO, "juan", CONTRASENA)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(idDe("Juan", "El Puerto")));
+        // Los dos locales tienen un "juan": el QR decide cuál es. La sesión ya no trae el id: lo dice el local.
+        Cookie deLaEsquina = habilitar(TOKEN_LA_ESQUINA, "juan", CONTRASENA)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+        Cookie deElPuerto = habilitar(TOKEN_EL_PUERTO, "juan", CONTRASENA)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
+
+        mvc.perform(get(SESION).cookie(deLaEsquina)).andExpect(jsonPath("$.local.nombre").value("La Esquina"));
+        mvc.perform(get(SESION).cookie(deElPuerto)).andExpect(jsonPath("$.local.nombre").value("El Puerto"));
     }
 
     @Test
     void elUsuarioNoDistingueMayusculasNiEspaciosAlBorde() throws Exception {
-        habilitar(TOKEN_LA_ESQUINA, " Juan ", CONTRASENA).andExpect(status().isOk());
+        habilitar(TOKEN_LA_ESQUINA, " Juan ", CONTRASENA).andExpect(status().isNoContent());
     }
 
     @Test
@@ -469,7 +475,7 @@ class IngresoDeMozoTest {
 
     private Cookie cookieDeDispositivo(String nombreUsuario) throws Exception {
         return habilitar(TOKEN_LA_ESQUINA, nombreUsuario, CONTRASENA)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
     }
 

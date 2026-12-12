@@ -86,7 +86,8 @@ class AutenticacionControllerTest {
 
         MvcResult resultado = mvc.perform(get(SESION).cookie(cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(juan))
+                // Sin el id del usuario desde la ST-46: el front no lo usa.
+                .andExpect(jsonPath("$.id").doesNotExist())
                 .andExpect(jsonPath("$.nombre").value("Juan"))
                 .andExpect(jsonPath("$.rol").value("MOZO"))
                 .andExpect(jsonPath("$.local.id").value(laEsquina))

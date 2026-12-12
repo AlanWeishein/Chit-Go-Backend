@@ -1,13 +1,10 @@
 package com.chitgo.usuarios.aplicacion;
 
 import java.time.Duration;
-import java.time.Instant;
 
 import org.springframework.stereotype.Component;
 
 import com.chitgo.compartido.aplicacion.ReglasDelNegocio;
-import com.chitgo.usuarios.aplicacion.dto.SesionDto;
-import com.chitgo.usuarios.aplicacion.dto.SesionDto.LocalDeSesionDto;
 import com.chitgo.usuarios.dominio.DatosDeSesion;
 import com.chitgo.usuarios.dominio.Local;
 import com.chitgo.usuarios.dominio.Usuario;
@@ -15,7 +12,7 @@ import com.chitgo.usuarios.dominio.puertos.EmisorDeTokens;
 
 /**
  * Lo que hacen todos los logins cuando la credencial ya está verificada, y la renovación de cada request:
- * emitir el token con el T de RNF-14 y armar la sesión.
+ * emitir el token con el T de RNF-14. Los datos de la sesión los arma ConsultarSesionService para GET /auth/sesion.
  */
 @Component
 class AperturaDeSesion {
@@ -34,14 +31,7 @@ class AperturaDeSesion {
         Long localId = local != null ? local.getId() : null;
         DatosDeSesion datos = new DatosDeSesion(usuario.getId(), usuario.getRol().getCodigo(), localId,
                 usuario.isDebeCambiarCredencial());
-        String token = emisor.emitir(datos, duracion);
-
-        // El vencimiento tal como quedó en el token (en segundos), el mismo que va a dar /auth/sesion.
-        Instant expiraEn = emisor.leer(token).expiraEn();
-        LocalDeSesionDto localDto = local != null ? new LocalDeSesionDto(local.getId(), local.getNombre()) : null;
-        SesionDto sesion = new SesionDto(usuario.getId(), usuario.getNombre(), datos.rol(), localDto,
-                datos.debeCambiarCredencial(), usuario.isContrasenaProvisoria(), expiraEn);
-        return new ResultadoDeIngreso(token, duracion, sesion);
+        return new ResultadoDeIngreso(emisor.emitir(datos, duracion), duracion);
     }
 
     /**

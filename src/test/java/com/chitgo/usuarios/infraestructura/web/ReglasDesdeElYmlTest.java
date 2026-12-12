@@ -65,7 +65,7 @@ class ReglasDesdeElYmlTest {
     @Test
     void conDosHorasDeSesionDeCajaLaCookieDuraDosHoras() throws Exception {
         Cookie sesion = ingresar(carla(), "2468")
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
 
         assertThat(sesion).isNotNull();

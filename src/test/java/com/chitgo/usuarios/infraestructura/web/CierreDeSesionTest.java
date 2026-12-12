@@ -141,7 +141,7 @@ class CierreDeSesionTest {
     @Test
     void elLogoutDeJuanNoAfectaElTokenDeCarla() throws Exception {
         Cookie deCarla = pin(idDe("Carla"), "2468", null)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
         Cookie deJuan = sesionDeJuan();
         reloj.avanzar(Duration.ofSeconds(1));
@@ -189,10 +189,10 @@ class CierreDeSesionTest {
         Cookie dispositivo = mvc.perform(post("/api/v1/auth/mozo/login").cookie(xsrf)
                         .header("X-XSRF-TOKEN", xsrf.getValue())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeDispositivo.NOMBRE);
         return pin(idDe("Juan"), "1234", dispositivo)
-                .andExpect(status().isOk())
+                .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(CookieDeSesion.NOMBRE);
     }
 
