@@ -20,9 +20,9 @@ import com.chitgo.menu.dominio.puertos.PlatoRepository;
 import com.chitgo.usuarios.dominio.UsuarioAutenticado;
 
 /**
- * HU-09: Caja, o el Admin como respaldo, apaga un plato o lo vuelve a prender (RF-20) y ve los pedidos que lo
- * tienen (RF-21). Es también sacar un plato de la carta (HU-12, decidido el 29/10). La cancelación de esos
- * pedidos no está acá.
+ * HU-09: Cocina, o el Admin como respaldo, apaga un plato o lo vuelve a prender (RF-20) y ve los pedidos que lo
+ * tienen (RF-21). Hasta la V11 lo hacía Caja. Es también sacar un plato de la carta (HU-12, decidido el 29/10).
+ * La cancelación de esos pedidos no está acá.
  *
  * <p>Un plato de otro local da 404, el mismo que si no existiera (RNF-10).
  */

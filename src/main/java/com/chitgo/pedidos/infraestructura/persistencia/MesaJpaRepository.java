@@ -52,7 +52,7 @@ interface MesaJpaRepository extends JpaRepository<Mesa, Long> {
     @Query("SELECT m FROM Mesa m WHERE m.id = :id AND m.localId = :localId")
     Optional<Mesa> paraGestionar(@Param("id") Long id, @Param("localId") Long localId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE) // lo que hace este lock en PESSIMISTIC_WRITE es cuando escanee dos cel a la vez al segundo lo pone en espera
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Mesa m WHERE m.tokenQr = :tokenQr AND m.activa = TRUE")
     Optional<Mesa> buscarParaAbrirCuenta(@Param("tokenQr") String tokenQr);
 

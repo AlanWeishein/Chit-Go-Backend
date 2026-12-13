@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,12 +35,17 @@ public class CategoriasAdminController {
     }
 
     @GetMapping
+    @Operation(summary = "Lista las categorías de la carta",
+            description = "Permiso menu.gestionar (P-14). En su orden, con cuántos platos tiene cada una y cuántos "
+                    + "están fuera de carta.")
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public List<CategoriaAdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return categorias.listar(usuario);
     }
 
     @PostMapping
+    @Operation(summary = "Crea una categoría",
+            description = "Permiso menu.gestionar. Va al final del orden.")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public CategoriaAdminDto crear(@AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -49,6 +55,9 @@ public class CategoriasAdminController {
 
     /** Spring prefiere la ruta literal a /{id}: "orden" no se toma como un id. */
     @PutMapping("/orden")
+    @Operation(summary = "Cambia el orden de las categorías",
+            description = "Permiso menu.gestionar. Trae todas las del local, una vez cada una: si falta, sobra o se "
+                    + "repite alguna, da 400.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public void ordenar(@AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -57,6 +66,8 @@ public class CategoriasAdminController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Renombra una categoría",
+            description = "Permiso menu.gestionar. Una de otro local da 404.")
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public CategoriaAdminDto renombrar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable("id") Long id, @Valid @RequestBody CategoriaRequest cuerpo) {
@@ -64,6 +75,8 @@ public class CategoriasAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Borra una categoría",
+            description = "Permiso menu.gestionar. Si tiene platos, también fuera de carta, da 409 con cuántos son.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('menu.gestionar')")
     public void borrar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {

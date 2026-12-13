@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,9 +28,13 @@ public class PushController {
     public PushController(SuscribirPushService servicio) { this.servicio = servicio; }
 
     @GetMapping("/clave-publica")
+    @Operation(summary = "Dice si el push está habilitado y devuelve la clave pública",
+            description = "MVP 2, viene apagado (PUSH_HABILITADO=false). Permiso aviso.atender.")
     public Map<String, Object> configuracion() { return servicio.configuracion(); }
 
     @PostMapping("/suscripcion")
+    @Operation(summary = "Registra la suscripción push del mozo",
+            description = "MVP 2, viene apagado (PUSH_HABILITADO=false); así responde 409. Permiso aviso.atender.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void registrar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @Valid @RequestBody SuscripcionRequest cuerpo) {
@@ -37,6 +42,8 @@ public class PushController {
     }
 
     @DeleteMapping("/suscripcion")
+    @Operation(summary = "Borra la suscripción push del mozo",
+            description = "MVP 2, viene apagado (PUSH_HABILITADO=false). Permiso aviso.atender.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminar(@AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody BajaRequest cuerpo) {
         servicio.eliminar(usuario, cuerpo.endpoint());

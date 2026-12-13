@@ -71,6 +71,7 @@ public class Pedido {
 
     private Instant canceladoEn;
 
+    /** Bloqueo optimista: de dos cambios a la vez, uno se guarda y el otro recibe 409 (ConflictoDeConcurrencia). */
     @Version
     private Integer version;
 

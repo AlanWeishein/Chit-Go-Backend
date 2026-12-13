@@ -1,5 +1,6 @@
 package com.chitgo.pedidos.infraestructura.web;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,12 +30,17 @@ public class CocinaController {
     }
 
     @GetMapping
+    @Operation(summary = "Devuelve la cola de cocina",
+            description = "Permiso pedido.cambiar_estado_cocina. Las tres columnas del KDS: sin empezar "
+                    + "(prioritarios primero), en preparación y listos.")
     @PreAuthorize("hasAuthority('pedido.cambiar_estado_cocina')")
     public VistaDeCocinaDto cola(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return colaDeCocina.obtener(usuario);
     }
 
     @PostMapping("/{id}/en-preparacion")
+    @Operation(summary = "Pasa un pedido aprobado a En preparación",
+            description = "Permiso pedido.cambiar_estado_cocina. Si el pedido no está aprobado, da 409.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('pedido.cambiar_estado_cocina')")
     public void enPreparacion(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {
@@ -42,6 +48,9 @@ public class CocinaController {
     }
 
     @PostMapping("/{id}/listo")
+    @Operation(summary = "Marca listo un pedido en preparación",
+            description = "Permiso pedido.cambiar_estado_cocina. Avisa al mozo, al cliente y a la pantalla. Si el "
+                    + "pedido no está en preparación, da 409.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('pedido.cambiar_estado_cocina')")
     public void listo(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {

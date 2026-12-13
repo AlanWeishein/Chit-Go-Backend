@@ -28,6 +28,7 @@ public class Aviso {
 
     private Long cuentaId;
 
+    /** Bloqueo optimista: de dos cambios a la vez, uno se guarda y el otro recibe 409 (ConflictoDeConcurrencia). */
     @Version
     private Integer version;
 
@@ -38,7 +39,7 @@ public class Aviso {
     private TipoAviso tipo;
 
     @Column(updatable = false)
-    private Instant creadoEn = Instant.now();
+    private Instant creadoEn = Instant.now(); // solo para el constructor sin hora, que usa un test; el otro la recibe
 
     private Long atendidoPorUsuarioId;
 

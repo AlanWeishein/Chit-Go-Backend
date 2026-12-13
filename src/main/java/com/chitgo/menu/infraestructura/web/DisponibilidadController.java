@@ -3,6 +3,7 @@ package com.chitgo.menu.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,12 +38,18 @@ public class DisponibilidadController {
 
     /** Cocina no tiene menu.gestionar y no puede usar GET /admin/platos (propuesto en el chat el 29/10 para Caja). */
     @GetMapping
+    @Operation(summary = "Lista los platos del local con su disponibilidad",
+            description = "Permiso plato.cambiar_disponibilidad: lo usan Cocina y el Admin (RF-20); Caja recibe 403. "
+                    + "Con los apagados, en el orden de la carta.")
     @PreAuthorize("hasAuthority('plato.cambiar_disponibilidad')")
     public List<PlatoDisponibilidadDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return disponibilidad.listar(usuario);
     }
 
     @PatchMapping("/{id}/disponibilidad")
+    @Operation(summary = "Apaga o prende un plato",
+            description = "Permiso plato.cambiar_disponibilidad: lo usan Cocina y el Admin (RF-20); Caja recibe 403. "
+                    + "Al apagarlo devuelve los pedidos que lo tienen. Un plato de otro local da 404.")
     @PreAuthorize("hasAuthority('plato.cambiar_disponibilidad')")
     public CambioDeDisponibilidadDto cambiar(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable("id") Long id, @Valid @RequestBody DisponibilidadRequest cuerpo) {

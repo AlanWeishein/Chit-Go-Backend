@@ -48,7 +48,7 @@ public class ManejadorDeErrores {
 
     @ExceptionHandler(NoEncontradoException.class)
     ProblemDetail noEncontrado(NoEncontradoException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage()); // devulve un 404
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
     /** Falta el permiso, o el cliente no es la sesión iniciadora o el pedido es de otra sesión. */

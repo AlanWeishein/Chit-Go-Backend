@@ -20,17 +20,18 @@ import org.springframework.boot.convert.DurationUnit;
  * @param demoraDelPedido RF-16: más de esto sin resolverse, el pedido está demorado. En segundos enteros.
  * @param sesionDeCaja la sesión de Caja se corta a este tiempo (09/10). No la configura el Admin.
  * @param sesionSinLocal la del Gerente/Dueño, que no tiene local ni el T que configura el Admin
- * @param vigenciaDelDispositivo RF-13: cada cuánto el mozo vuelve a entrar con usuario y contraseña
+ * @param vigenciaDelDispositivo RF-13: cada cuánto el mozo vuelve a entrar con usuario y contraseña. Es también lo
+ *                               que vive la cookie de dispositivo (CookieDeDispositivo)
  * @param intentosParaBloquear RNF-07: intentos fallidos seguidos para quedar bloqueado
  * @param zonaHoraria la del local: los turnos y las ausencias son horas y días de pared, no UTC
  */
 @ConfigurationProperties("chitgo.reglas")
 public record ReglasDelNegocio(
-        @DurationUnit(ChronoUnit.SECONDS) @DefaultValue("180s") Duration demoraDelPedido, // el tiempo de demora aca es donde se asigna
-        @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("1h") Duration sesionDeCaja, // lo que dura una sesion de caja
+        @DurationUnit(ChronoUnit.SECONDS) @DefaultValue("180s") Duration demoraDelPedido,
+        @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("1h") Duration sesionDeCaja,
         @DurationUnit(ChronoUnit.MINUTES) @DefaultValue("10m") Duration sesionSinLocal,
-        @DurationUnit(ChronoUnit.DAYS) @DefaultValue("7d") Duration vigenciaDelDispositivo, // aca es donde se puede cambiar la duracion de la cookie de dispositivo
-        @DefaultValue("5") int intentosParaBloquear, // la cantidad de intentos permitidos
+        @DurationUnit(ChronoUnit.DAYS) @DefaultValue("7d") Duration vigenciaDelDispositivo,
+        @DefaultValue("5") int intentosParaBloquear,
         @DefaultValue(ReglasDelNegocio.ZONA_POR_DEFECTO) ZoneId zonaHoraria) {
 
     /** Está aparte porque el {@code zone} del {@code cron} de AlertaDeMesaSinMozoProgramada la necesita constante. */

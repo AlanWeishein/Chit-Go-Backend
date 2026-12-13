@@ -52,15 +52,8 @@ public class EnviarPedidoService {
     private final PublicadorDeEventos eventos;
     private final ArmadorDePedidos armador;
     private final Reloj reloj;
-    private final TransactionTemplate escritura; // intnta guardar el pedido. Si choca con el UNIQUE, hace rollback y termina
-    private final TransactionTemplate lectura; // se abre despues, en el catch, busca el pedido ganador por su uuidCliente y lo devuelve con 200
-
-    /*
-    Esta clase no lleva @Trasacctional: usa dos transacciones aproposito. Por qué? Por si dos envios llegana  la vez.Los dos ven que no existen e intentan insertarlo
-    Cuando un INSERT falla, esa transaccion queda arruidana: solo puede hacer rollback.Pero al segundo hay que devolverle el pedido que gano, y para lerrlo hace falta
-    una trasaccion nueva y sana
-     */
-
+    private final TransactionTemplate escritura;
+    private final TransactionTemplate lectura;
 
     public EnviarPedidoService(ClienteSesionRepository sesiones, CuentaRepository cuentas, PedidoRepository pedidos,
             CartaRepository carta, PublicadorDeEventos eventos, ArmadorDePedidos armador, Reloj reloj,
@@ -99,32 +92,34 @@ public class EnviarPedidoService {
     }
 
     private ResultadoDeEnvio enviarEnTransaccion(String tokenSesion, UUID uuidCliente, List<ItemSolicitado> solicitados) {
-        ClienteSesion sesion = sesionDe(tokenSesion); // la sesion por el token
+        ClienteSesion sesion = sesionDe(tokenSesion);
         // El servidor lo controla aunque la app no muestre el carrito (CP-01-03).
         if (!sesion.isEsIniciador()) {
-            throw new AccesoDenegadoException("Solo quien abrió la cuenta puede hacer pedidos"); // si no es inciador salta la exepcion
+            throw new AccesoDenegadoException("Solo quien abrió la cuenta puede hacer pedidos");
         }
         if (uuidCliente == null) {
-            throw new SolicitudInvalidaException("Falta el identificador del pedido"); // se verifica que venga el uuidCliente 400
+            throw new SolicitudInvalidaException("Falta el identificador del pedido");
         }
         if (solicitados == null || solicitados.isEmpty()) {
-            throw new SolicitudInvalidaException("El pedido no tiene platos"); // si el pedido no tiene platos 400
+            throw new SolicitudInvalidaException("El pedido no tiene platos");
         }
 
-        Optional<Pedido> existente = pedidos.buscarPorUuidCliente(uuidCliente.toString()); // Si ya existe un pedido con ese uuidCliente, no crea otro: devuelve ese (reintento)
+        // Un reintento (RNF-09): si ya hay un pedido con ese uuidCliente, se devuelve ese y no se crea otro.
+        Optional<Pedido> existente = pedidos.buscarPorUuidCliente(uuidCliente.toString());
         if (existente.isPresent()) {
             return reintento(existente.get(), sesion);
         }
 
         Cuenta cuenta = sesion.getCuenta();
+        // La app no deja pedir con la cuenta cerrada, pero el servidor lo controla igual: 409.
         if (!cuenta.aceptaPedidos()) {
-            throw new ReglaDeNegocioException("La cuenta de esta mesa ya se cerró"); // que la cuenta acepte pedidos (basicamente que no este cerrada) 409. Es por si el front falla
+            throw new ReglaDeNegocioException("La cuenta de esta mesa ya se cerró");
         }
 
         Instant ahora = reloj.ahora();
         Long localId = sesion.getLocalId();
         Pedido pedido = new Pedido(localId, cuenta, sesion, uuidCliente.toString(), ahora);
-        agregarItems(pedido, localId, solicitados);// busca los platos del local en la base y pone el precio de la base no el que le mande el front
+        agregarItems(pedido, localId, solicitados);
 
         // La cuenta se escribe ANTES del pedido: su UPDATE toma el lock de la fila y el INSERT del pedido (cuya FK toma
         // un lock compartido sobre la cuenta) no puede trabarse con otro envío ni con el cierre.
@@ -134,7 +129,7 @@ public class EnviarPedidoService {
         if (reabierta) {
             cuentas.guardar(cuenta);
         } else {
-            cuentas.subirVersion(cuenta); // toca la cuenta antes de insetar el pedido. Si estaba "Solicitada", la reabre sino, le suve la version
+            cuentas.subirVersion(cuenta);
         }
         Pedido guardado = pedidos.guardar(pedido);
 
@@ -144,7 +139,7 @@ public class EnviarPedidoService {
                     EstadoCuenta.ABIERTA.name(), null, ahora));
         }
         eventos.aCaja(localId, EventoTiempoReal.de(TipoEvento.PEDIDO_ENVIADO, guardado.getId(), mesaId,
-                guardado.getEstado().name(), null, ahora)); // guarda el pedido y avisa a caja por WebSocket (PEDIDO_ENVIADO). Loque hace que aparezca el pedido en la tablet sin recargar
+                guardado.getEstado().name(), null, ahora));
         return new ResultadoDeEnvio(armador.aDto(guardado, armador.nombresDePlatos(localId, List.of(guardado))), true);
     }
 
@@ -161,10 +156,14 @@ public class EnviarPedidoService {
                 .orElseThrow(() -> new AccesoDenegadoException("La sesión no es válida"));
     }
 
-    /** El precio y la disponibilidad los pone el servidor: nunca se confía en lo que manda la app. */
+    /**
+     * El precio y la disponibilidad los pone el servidor: nunca se confía en lo que manda la app. El precio queda
+     * copiado en el ítem, así un cambio de precio posterior no toca lo que ya se pidió. Los platos se buscan solo en
+     * el local de la sesión: uno de otro local no aparece y da 404, como uno que no existe.
+     */
     private void agregarItems(Pedido pedido, Long localId, List<ItemSolicitado> solicitados) {
         List<Long> ids = solicitados.stream().map(ItemSolicitado::platoId).distinct().toList();
-        Map<Long, Plato> platos = carta.buscarPorIds(localId, ids).stream() // como el plato se filtra por local un id de otro restaurante no aparece en el mapa
+        Map<Long, Plato> platos = carta.buscarPorIds(localId, ids).stream()
                 .collect(Collectors.toMap(Plato::getId, Function.identity()));
         for (ItemSolicitado s : solicitados) {
             Plato plato = platos.get(s.platoId());
@@ -173,9 +172,9 @@ public class EnviarPedidoService {
             }
             if (!plato.isActivo()) {
                 throw new ReglaDeNegocioException(
-                        "\"" + plato.getNombre() + "\" ya no está disponible. Sacalo del carrito para seguir."); // si el plato ya no esta activo 409 con el nombre del plato
+                        "\"" + plato.getNombre() + "\" ya no está disponible. Sacalo del carrito para seguir.");
             }
-            new ItemPedido(localId, pedido, plato.getId(), (short) s.cantidad(), plato.getPrecio(), s.observacion()); // El precio se saca de la base de datos y queda congelado por si alguien despues le cambie el precio el precio se el que se vio
+            new ItemPedido(localId, pedido, plato.getId(), (short) s.cantidad(), plato.getPrecio(), s.observacion());
         }
     }
 }

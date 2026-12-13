@@ -10,7 +10,12 @@ import com.chitgo.menu.dominio.FormatoDeImagen;
  */
 public interface ImagenesDePlatos {
 
-    /** La ruta pública de las fotos guardadas, la que queda en plato.imagen_url antes del nombre. */
+    /**
+     * La ruta pública de las fotos guardadas, la que queda en plato.imagen_url antes del nombre. Para guardar las
+     * fotos en un almacenamiento externo, como Cloudflare R2, alcanza con otro adaptador de este puerto, pero antes
+     * habría que guardar solo el nombre en la base y pasar esta ruta a la configuración. Queda pendiente (anexo
+     * técnico, sección 6).
+     */
     String RUTA_PUBLICA = "/api/v1/public/imagenes/";
 
     /**

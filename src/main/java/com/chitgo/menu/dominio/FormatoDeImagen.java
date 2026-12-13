@@ -5,13 +5,13 @@ import java.util.Optional;
 
 /**
  * Los formatos de la foto de un plato (ST-29, decidido el 17/11): los dos que Java lee y escribe sin librerías.
- * Se reconocen por los primeros bytes del archivo, no por la extensión ni por el Content-Type, que los elige
- * quien sube el archivo.
+ * Se reconocen por los primeros bytes del archivo (la firma, o número mágico, que cada formato pone al principio),
+ * no por la extensión ni por el Content-Type, que los elige quien sube el archivo.
  */
 public enum FormatoDeImagen {
 
-    JPEG("jpg", "image/jpeg", "jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}), // Firma de jpg
-    PNG("png", "image/png", "png", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}); // Firma de PNG
+    JPEG("jpg", "image/jpeg", "jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}),
+    PNG("png", "image/png", "png", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'});
 
     private final String extension;
     private final String tipoMime;
@@ -27,7 +27,7 @@ public enum FormatoDeImagen {
 
     /** Vacío si los primeros bytes no son los de ninguno, o si el archivo es más corto que la firma. */
     public static Optional<FormatoDeImagen> detectar(byte[] contenido) {
-        return Arrays.stream(values()).filter(f -> f.empiezaCon(contenido)).findFirst(); // Lo que se usa es el volcado Hexadecimal y se busca los numeros magicos/firma unica que deja cada formato
+        return Arrays.stream(values()).filter(f -> f.empiezaCon(contenido)).findFirst();
     }
 
     /** El de la extensión del nombre guardado, como "jpg" o "png". */

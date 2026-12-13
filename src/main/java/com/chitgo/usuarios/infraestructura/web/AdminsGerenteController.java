@@ -3,6 +3,7 @@ package com.chitgo.usuarios.infraestructura.web;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,12 +37,17 @@ public class AdminsGerenteController {
     }
 
     @GetMapping
+    @Operation(summary = "Lista los Admins del local",
+            description = "Gerente/Dueño, permiso admin.gestionar (P-19). También los dados de baja.")
     @PreAuthorize("hasAuthority('admin.gestionar')")
     public List<AdminDto> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return admins.listar(usuario);
     }
 
     @PostMapping
+    @Operation(summary = "Da de alta un Admin",
+            description = "Gerente/Dueño, permiso admin.gestionar. Nace con la contraseña provisoria. Un email que ya "
+                    + "usa otro usuario da 409 (CP-31-03).")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('admin.gestionar')")
     public AdminDto crear(@AuthenticationPrincipal UsuarioAutenticado usuario,
@@ -51,6 +57,8 @@ public class AdminsGerenteController {
 
     /** Baja o reactivación. Repetir el mismo estado responde lo mismo. */
     @PatchMapping("/{id}/activo")
+    @Operation(summary = "Da de baja o reactiva a un Admin",
+            description = "Gerente/Dueño, permiso admin.gestionar. Mandar el estado que ya tiene responde lo mismo.")
     @PreAuthorize("hasAuthority('admin.gestionar')")
     public AdminDto cambiarActivo(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id,
             @RequestBody ActivoRequest cuerpo) {
@@ -58,6 +66,8 @@ public class AdminsGerenteController {
     }
 
     @PostMapping("/{id}/desbloquear")
+    @Operation(summary = "Desbloquea a un Admin",
+            description = "Gerente/Dueño, permiso admin.gestionar. Los intentos vuelven a 0. Un dado de baja da 409.")
     @PreAuthorize("hasAuthority('admin.gestionar')")
     public AdminDto desbloquear(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable("id") Long id) {
         return admins.desbloquear(usuario, id);

@@ -1,6 +1,7 @@
 package com.chitgo.usuarios.infraestructura.web;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
@@ -68,6 +69,9 @@ public class AutenticacionController {
      * además, necesita la de dispositivo.
      */
     @PostMapping("/pin")
+    @Operation(summary = "Entra con el PIN",
+            description = "Público. Mozo, Caja y Cocina, desde el QR de staff; el mozo además necesita la cookie de "
+                    + "dispositivo de los últimos 7 días. Se bloquea a los 5 intentos fallidos.")
     @ApiResponse(responseCode = "204",
             description = "Entró. Sin cuerpo: la sesión queda en la cookie chitgo_sesion y los datos se piden a "
                     + "GET /auth/sesion.")
@@ -83,6 +87,8 @@ public class AutenticacionController {
      * con el PIN, y la de sesión, para que hoy entre sin el PIN (ST-37). Responde 204 sin cuerpo, como /auth/pin.
      */
     @PostMapping("/mozo/login")
+    @Operation(summary = "Entra con el usuario y la contraseña del mozo",
+            description = "Público (P-32). Habilita el dispositivo por 7 días para entrar con el PIN.")
     @ApiResponse(responseCode = "204",
             description = "Entró. Sin cuerpo: deja la cookie de dispositivo y la de sesión, y los datos se piden a "
                     + "GET /auth/sesion.")
@@ -101,6 +107,9 @@ public class AutenticacionController {
      * el mozo si hay una vigente; 204 si no, y entonces muestra P-32.
      */
     @GetMapping("/dispositivo")
+    @Operation(summary = "Dice qué mozo habilitó este dispositivo",
+            description = "Público. El front lo llama al abrir la app del mozo, porque no puede leer la cookie de "
+                    + "dispositivo: 200 con el mozo si hay una vigente, 204 si no.")
     public ResponseEntity<DispositivoDto> dispositivo(
             @CookieValue(name = CookieDeDispositivo.NOMBRE, required = false) String habilitacion) {
         return consultarDispositivo.consultar(habilitacion)
@@ -110,6 +119,8 @@ public class AutenticacionController {
 
     /** Admin y Gerente/Dueño (P-12). Como el de PIN: responde 204 sin cuerpo y solo deja la cookie. */
     @PostMapping("/admin/login")
+    @Operation(summary = "Entra con email y contraseña",
+            description = "Público. Para el Admin y el Gerente/Dueño (P-12).")
     @ApiResponse(responseCode = "204",
             description = "Entró. Sin cuerpo: la sesión queda en la cookie chitgo_sesion y los datos se piden a "
                     + "GET /auth/sesion.")
@@ -122,6 +133,9 @@ public class AutenticacionController {
      * la credencial provisoria. Deja una cookie nueva, ya sin la marca, y responde 204 sin cuerpo.
      */
     @PostMapping("/credencial")
+    @Operation(summary = "Guarda la credencial del primer ingreso o de después de un blanqueo",
+            description = "Pide la sesión que abrió el login con la credencial provisoria (P-29, P-30, P-31 y P-32b). "
+                    + "Mozo, Caja y Cocina eligen el PIN; el Admin y el Gerente/Dueño, la contraseña.")
     @ApiResponse(responseCode = "204",
             description = "Credencial guardada. Sin cuerpo: deja una cookie de sesión nueva y los datos se piden a "
                     + "GET /auth/sesion.")
@@ -133,6 +147,9 @@ public class AutenticacionController {
 
     /** No deja una cookie nueva: consultar la sesión no la renueva. */
     @GetMapping("/sesion")
+    @Operation(summary = "Devuelve los datos de la sesión",
+            description = "Los logins responden 204 y el front pide acá quién entró. No renueva la cookie y se puede "
+                    + "usar con la credencial provisoria.")
     public SesionDto sesion(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return consultarSesion.consultar(usuario);
     }
@@ -142,6 +159,8 @@ public class AutenticacionController {
      * la sesión en todos sus dispositivos. Con un token que ya no vale, la seguridad responde 401 antes de llegar.
      */
     @PostMapping("/logout")
+    @Operation(summary = "Cierra la sesión en todos los dispositivos",
+            description = "Borra la cookie, y un token copiado antes da 401 (CP-13-01).")
     public ResponseEntity<Void> logout(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         cerrarSesion.cerrar(usuario.usuarioId());
         return ResponseEntity.noContent()

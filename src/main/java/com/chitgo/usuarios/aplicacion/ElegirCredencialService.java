@@ -47,11 +47,11 @@ public class ElegirCredencialService {
     public ResultadoDeIngreso elegir(Long usuarioId, String pin, String pinRepetido, String password,
             String passwordRepetida) {
         // Con la fila bloqueada, como en los logins: el blanqueo de HU-14 toca las mismas columnas.
-        Usuario usuario = usuarios.buscarPorIdParaIngreso(usuarioId) // fila bloqueada por el blanqueo
+        Usuario usuario = usuarios.buscarPorIdParaIngreso(usuarioId)
                 .filter(Usuario::isActivo)
                 .orElseThrow(() -> new SinSesionException("El usuario no existe o está dado de baja"));
         // La marca se mira en la base y no en el token: es la que vale si la cambió desde otra pestaña.
-        if (!usuario.isDebeCambiarCredencial()) { // la marca en la base
+        if (!usuario.isDebeCambiarCredencial()) {
             throw new CredencialYaElegidaException();
         }
 
@@ -74,7 +74,7 @@ public class ElegirCredencialService {
             if (!pin.equals(pinRepetido)) {
                 throw CredencialNuevaInvalidaException.noCoinciden();
             }
-            if (codificador.verificar(pin, usuario.getPinHash())) { // no igual a la anterior
+            if (codificador.verificar(pin, usuario.getPinHash())) {
                 throw CredencialNuevaInvalidaException.pinIgualAlAnterior();
             }
             nuevoPinHash = codificador.hashear(pin);
@@ -84,7 +84,7 @@ public class ElegirCredencialService {
             if (!password.equals(passwordRepetida)) {
                 throw CredencialNuevaInvalidaException.noCoinciden();
             }
-            if (codificador.verificar(password, usuario.getHashPassword())) { // no igual a la anterior
+            if (codificador.verificar(password, usuario.getHashPassword())) {
                 throw CredencialNuevaInvalidaException.contrasenaIgualALaAnterior();
             }
             nuevoHashPassword = codificador.hashear(password);

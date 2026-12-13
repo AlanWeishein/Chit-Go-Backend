@@ -2,6 +2,7 @@ package com.chitgo.usuarios.infraestructura.web;
 
 import java.time.LocalDate;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,6 +39,9 @@ public class ReportesGerenteController {
     }
 
     @GetMapping("/ventas")
+    @Operation(summary = "Devuelve las ventas del local entre dos fechas",
+            description = "Solo lectura, para el Gerente/Dueño (permiso reporte.ver). Fechas inclusivas, en la zona "
+                    + "del local. El local sale del propietario: un localId que no es el suyo da 404.")
     public VentasDto ventas(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(required = false) Long localId, @RequestParam LocalDate desde,
             @RequestParam LocalDate hasta, @RequestParam(defaultValue = "0") int page,
@@ -46,6 +50,9 @@ public class ReportesGerenteController {
     }
 
     @GetMapping("/tiempos-preparacion")
+    @Operation(summary = "Devuelve los tiempos de preparación del local entre dos fechas",
+            description = "Solo lectura, para el Gerente/Dueño (permiso reporte.ver). Fechas inclusivas, en la zona "
+                    + "del local. El local sale del propietario: un localId que no es el suyo da 404.")
     public TiemposDto tiempos(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(required = false) Long localId, @RequestParam LocalDate desde,
             @RequestParam LocalDate hasta, @RequestParam(defaultValue = "0") int page,
@@ -54,6 +61,9 @@ public class ReportesGerenteController {
     }
 
     @GetMapping("/platos-mas-pedidos")
+    @Operation(summary = "Devuelve los platos más pedidos del local entre dos fechas",
+            description = "Solo lectura, para el Gerente/Dueño (permiso reporte.ver). Fechas inclusivas, en la zona "
+                    + "del local. El local sale del propietario: un localId que no es el suyo da 404.")
     public PaginaDto<PlatoPedido> platos(@AuthenticationPrincipal UsuarioAutenticado usuario,
             @RequestParam(required = false) Long localId, @RequestParam LocalDate desde,
             @RequestParam LocalDate hasta, @RequestParam(defaultValue = "0") int page,

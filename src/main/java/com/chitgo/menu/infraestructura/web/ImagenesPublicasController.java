@@ -2,6 +2,7 @@ package com.chitgo.menu.infraestructura.web;
 
 import java.time.Duration;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -36,6 +37,9 @@ public class ImagenesPublicasController {
     }
 
     @GetMapping(ImagenesDePlatos.RUTA_PUBLICA + "{nombre}")
+    @Operation(summary = "Devuelve la foto de un plato",
+            description = "Público, para la carta del cliente y la del Admin. Se cachea un año: un nombre no se "
+                    + "reusa. Un nombre inválido da el mismo 404 que una foto que no existe.")
     public ResponseEntity<byte[]> ver(@PathVariable("nombre") String nombre) {
         Imagen imagen = imagenes.leer(nombre).orElseThrow(() -> new NoEncontradoException(NO_EXISTE));
         return ResponseEntity.ok()

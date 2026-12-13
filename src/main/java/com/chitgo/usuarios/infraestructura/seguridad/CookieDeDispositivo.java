@@ -12,7 +12,7 @@ import com.chitgo.compartido.aplicacion.ReglasDelNegocio;
  * sola por navegador: si otro mozo entra con contraseña en el mismo celular, la pisa.
  */
 @Component
-public class CookieDeDispositivo { // esta es la cookie de dispositvo se guarda en localStorage  es la que permite que el mozo una vez  ponga su contraseña pueda entrar con el pin
+public class CookieDeDispositivo {
 
     public static final String NOMBRE = "chitgo_dispositivo";
     static final String RUTA = "/api/v1/auth";

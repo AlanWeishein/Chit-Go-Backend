@@ -66,8 +66,8 @@ public class ResolverPedidoService {
         Long localId = localDe(usuario);
         try {
             escritura.executeWithoutResult(estado -> {
-                Pedido pedido = buscar(pedidoId, localId); // Buscamos el pedido
-                EstadoPedido anterior = pedido.getEstado(); // Obtenemos el estado anterior del pedido
+                Pedido pedido = buscar(pedidoId, localId);
+                EstadoPedido anterior = pedido.getEstado();
                 transicion.accept(pedido); // 409 si ya no está pendiente, con el mensaje según cómo quedó
                 pedidos.guardar(pedido); // 409 si otro lo cambió un instante antes (@Version)
 

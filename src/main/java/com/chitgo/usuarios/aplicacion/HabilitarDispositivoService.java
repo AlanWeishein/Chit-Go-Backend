@@ -62,21 +62,21 @@ public class HabilitarDispositivoService {
     @Transactional(noRollbackFor = UsuarioOContrasenaIncorrectosException.class)
     public ResultadoDeHabilitacion habilitar(String tokenStaff, String nombreUsuario, String password) {
         Local local = locales.buscarPorTokenStaff(tokenStaff)
-                .orElseThrow(() -> new NoEncontradoException(ConsultarStaffService.QR_INVALIDO)); //Busca el local por Token Staff, si no existe 404
+                .orElseThrow(() -> new NoEncontradoException(ConsultarStaffService.QR_INVALIDO));
         // El nombre de usuario es único dentro del local del QR. Un dado de baja, alguien de otro rol o un mozo con
         // una ausencia vigente (decidido el 20/10, punto 11) da lo mismo que uno que no existe, y no suma intentos.
         Usuario usuario = usuarios.buscarPorNombreDeUsuarioParaIngreso(local.getId(), nombreUsuario.strip())
                 .filter(Usuario::isActivo)
                 .filter(u -> u.getRol().esMozo())
                 .filter(u -> !usuarios.tieneAusenciaVigente(u.getId(), local.getId(), DiaDelLocal.hoy(reloj, reglas)))
-                .orElse(null); // Busca el mozo por el nombre de usuario dentro de ese local y filtra: activo,rol mozo y sin ausencia hoy. Si algo falla, queda null
+                .orElse(null);
         if (usuario == null) {
             codificador.verificar(password, hashDeRelleno);
-            throw new UsuarioOContrasenaIncorrectosException(); //Tira el mismo error que si fuera una contraseña mala: no se puede saber si el usuario existe
+            throw new UsuarioOContrasenaIncorrectosException();
         }
 
         // La contraseña se verifica siempre, también bloqueado, así los tres casos tardan lo mismo (CP-11-04).
-        boolean coincide = codificador.verificar(password, usuario.getHashPassword()); // verifica la contraseña contra el hash siempre, aunque este bloqueado
+        boolean coincide = codificador.verificar(password, usuario.getHashPassword());
         if (usuario.estaBloqueado(reloj.ahora())) {
             // 423 solo a quien prueba que sabe la contraseña (B', decidido el 20/10, punto 4): el resto no se
             // entera de que el usuario existe y está bloqueado. Ninguno de los dos suma intentos.
@@ -84,13 +84,12 @@ public class HabilitarDispositivoService {
                 throw new UsuarioBloqueadoException();
             }
             throw new UsuarioOContrasenaIncorrectosException();
-        } // Si esta bloqueado, el 423 lo recibe quien puso la contraseña correcta sino tira  la misma exepcion de UsuarioContraseñaIncorrectos
+        }
         if (!coincide) {
             usuario.registrarIntentoFallido(reglas.intentosParaBloquear());
             throw new UsuarioOContrasenaIncorrectosException();
-        }// contraseña mala suma un intento
+        }
         usuario.registrarIngreso();
-        return new ResultadoDeHabilitacion(emisor.emitir(usuario.getId()), apertura.abrir(usuario, local)); // resetea los intentos y devulve 2 cosas: el token de dispositivo
-        // (emisor.emitir) y la sesion (apertura.abrir)
+        return new ResultadoDeHabilitacion(emisor.emitir(usuario.getId()), apertura.abrir(usuario, local));
     }
 }

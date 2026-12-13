@@ -2,6 +2,7 @@ package com.chitgo.pedidos.infraestructura.web;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,6 +31,9 @@ public class AlertasController {
     }
 
     @GetMapping("/mesas-sin-mozo")
+    @Operation(summary = "Lista las mesas habilitadas que no tienen mozo de turno",
+            description = "Permiso pedido.aprobar_rechazar o empleado.gestionar: Caja y el Admin. Es el estado de "
+                    + "/alertas al reconectar (RNF-08).")
     @PreAuthorize("hasAnyAuthority('pedido.aprobar_rechazar', 'empleado.gestionar')")
     public List<MesaSinMozoDto> mesasSinMozo(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return mesasSinMozo.listar(usuario);

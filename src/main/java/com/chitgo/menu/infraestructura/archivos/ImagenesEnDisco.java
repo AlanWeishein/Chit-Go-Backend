@@ -66,12 +66,12 @@ class ImagenesEnDisco implements ImagenesDePlatos {
 
     @Override
     public String guardar(byte[] contenido, FormatoDeImagen formato) {
-        byte[] limpia = codificar(abrir(contenido, formato), formato); // La vuelve a gudardar sin metadatos
-        String nombre = UUID.randomUUID() + "." + formato.getExtension(); // le pone un UUID
+        byte[] limpia = codificar(abrir(contenido, formato), formato);
+        String nombre = UUID.randomUUID() + "." + formato.getExtension();
         Path destino = carpeta.resolve(nombre);
         try {
             Files.createDirectories(carpeta);
-            Files.write(destino, limpia, StandardOpenOption.CREATE_NEW); // La escribe en la carpeta
+            Files.write(destino, limpia, StandardOpenOption.CREATE_NEW);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar la imagen en " + carpeta, e);
         }

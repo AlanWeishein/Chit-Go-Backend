@@ -147,14 +147,14 @@ public class GestionarPlatosService {
     public PlatoAdminDto cambiarImagen(UsuarioAutenticado usuario, Long platoId, byte[] contenido) {
         Long localId = localDe(usuario);
         Plato plato = buscarPlato(platoId, localId);
-        if (contenido == null || contenido.length == 0) { // se revisa que llegue la imagen
+        if (contenido == null || contenido.length == 0) {
             throw new SolicitudInvalidaException(SIN_IMAGEN);
         }
-        if (contenido.length > PESO_MAXIMO) { // que pese menos de 3MB
+        if (contenido.length > PESO_MAXIMO) {
             throw new SolicitudInvalidaException(PESA_DE_MAS);
         }
         FormatoDeImagen formato = FormatoDeImagen.detectar(contenido)
-                .orElseThrow(() -> new SolicitudInvalidaException(FORMATO_DE_IMAGEN_INVALIDO)); // que el formato de la imagen sea valido
+                .orElseThrow(() -> new SolicitudInvalidaException(FORMATO_DE_IMAGEN_INVALIDO));
 
         String anterior = plato.getImagenUrl();
         String nombre = imagenes.guardar(contenido, formato);
@@ -169,7 +169,7 @@ public class GestionarPlatosService {
     }
 
     private Plato buscarPlato(Long platoId, Long localId) {
-        return platos.buscarPorId(platoId, localId).orElseThrow(() -> new NoEncontradoException("El plato no existe")); // devulve un 404 si el plato no existe
+        return platos.buscarPorId(platoId, localId).orElseThrow(() -> new NoEncontradoException("El plato no existe"));
     }
 
     private CategoriaMenu buscarCategoria(Long categoriaId, Long localId) {

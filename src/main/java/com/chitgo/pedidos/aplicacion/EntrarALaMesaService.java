@@ -85,24 +85,23 @@ public class EntrarALaMesaService {
      * token y sigue siendo de la cuenta abierta, se le devuelve la misma sesión: el iniciador que recarga
      * sigue siendo el iniciador.
      */
-    @Transactional // Es el proxy de spring abre una trasaccion si algo falla cuando hace el commit deshace todo
+    @Transactional
     public ResultadoDeSesion abrirSesion(String tokenQr, String tokenSesionExistente) {
         // La fila de la mesa queda bloqueada: dos escaneos a la vez se hacen de a uno y se abre una sola cuenta.
         Mesa mesa = mesas.buscarPorTokenQrParaAbrirCuenta(tokenQr)
-                .orElseThrow(() -> new NoEncontradoException(MESA_NO_ENCONTRADA));//Exception y no ResponseEntitiy: el service habla de negocio y no sabe de HTTP;
-        //ManejadorDeErrores traduce cada tipo de exepcion a un codigo en un solo lugar, y como es RuntimeException, hace rollback
-
+                .orElseThrow(() -> new NoEncontradoException(MESA_NO_ENCONTRADA));
         Optional<Cuenta> abierta = cuentas.buscarNoCerradaDeMesa(mesa.getId());
 
         Optional<ResultadoDeSesion> repetida = sesionVigente(tokenSesionExistente, abierta);
-        if (repetida.isPresent()) { // que es??
+        if (repetida.isPresent()) {
             return repetida.get();
         }
 
         Instant ahora = reloj.ahora();
-        if (abierta.isEmpty()) { // La mesa no tiene cuenta
-            if (mesa.isInhabilitada()) { // esta inhabilitada
-                throw new ReglaDeNegocioException(MESA_NO_DISPONIBLE); // da 409 porque la mesa existe pero no esta habilitada
+        if (abierta.isEmpty()) {
+            if (mesa.isInhabilitada()) {
+                // 409 y no 404: la mesa existe, pero está inhabilitada.
+                throw new ReglaDeNegocioException(MESA_NO_DISPONIBLE);
             }
             return guardarSesion(abrirCuenta(mesa, ahora), true);
         }
@@ -113,9 +112,7 @@ public class EntrarALaMesaService {
     @Transactional(readOnly = true)
     public Carta obtenerCarta(String tokenQr, Set<String> etiquetas) {
         Mesa mesa = mesas.buscarPorTokenQr(tokenQr)
-                .orElseThrow(() -> new NoEncontradoException(MESA_NO_ENCONTRADA)); //Exception y no ResponseEntitiy: el service habla de negocio y no sabe de HTTP;
-        //ManejadorDeErrores traduce cada tipo de exepcion a un codigo en un solo lugar, y como es RuntimeException, hace rollback
-
+                .orElseThrow(() -> new NoEncontradoException(MESA_NO_ENCONTRADA));
         return armarCarta(carta.listarActivosDelLocal(mesa.getLocalId())).filtrarPorEtiquetas(etiquetas);
     }
 
@@ -140,12 +137,16 @@ public class EntrarALaMesaService {
         return Carta.de(resultado);
     }
 
-    private Optional<ResultadoDeSesion> sesionVigente(String tokenSesion, Optional<Cuenta> abierta) { // Este es el metodo que cuando recargue o re escanee siga siendo anfitrion
+    /**
+     * La sesión que el celular ya tenía, si sigue siendo de la cuenta abierta de esta mesa: el que recarga o vuelve a
+     * escanear sigue con la suya y con su rol. Un token de una cuenta ya cerrada, o de otra mesa, no vale.
+     */
+    private Optional<ResultadoDeSesion> sesionVigente(String tokenSesion, Optional<Cuenta> abierta) {
         if (tokenSesion == null || abierta.isEmpty()) {
             return Optional.empty();
         }
         return sesiones.buscarPorToken(tokenSesion)
-                .filter(s -> s.getCuenta().getId().equals(abierta.get().getId())) //el filtro evita que un token de una cuenta cerrada siga siendo valido o de otra mesa
+                .filter(s -> s.getCuenta().getId().equals(abierta.get().getId()))
                 .map(s -> new ResultadoDeSesion(new SesionDeMesaDto(s.getTokenSesion(), s.isEsIniciador()), false));
     }
 

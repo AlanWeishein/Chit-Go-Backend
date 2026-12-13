@@ -70,7 +70,7 @@ class FrenoDeLaSemillaDemo {
         if (!existeLaTabla(conexion, historial)) {
             return false;
         }
-        // El nombre de la tabla sale de la configuración de Flyway, no de un dato de afuera.
+        // El nombre de la tabla sale de la configuración de Flyway, no de un dato de afuera (RNF-15).
         String sql = "SELECT 1 FROM " + historial + " WHERE version = ? AND success = 1";
         try (PreparedStatement consulta = conexion.prepareStatement(sql)) {
             consulta.setString(1, VERSION_DE_LA_SEMILLA);
