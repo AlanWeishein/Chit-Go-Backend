@@ -15,6 +15,11 @@ class ConsultaDeAuditoriaJdbc implements ConsultaDeAuditoria {
     private final ObjectMapper json;
     ConsultaDeAuditoriaJdbc(NamedParameterJdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
 
+    /**
+     * Arma el SQL en tiempo de ejecución sin riesgo de inyección (RNF-15): según los filtros que llegan solo pega
+     * fragmentos fijos, escritos acá, y todos los valores van como parámetros con nombre (:local, :entidad, :accion,
+     * :usuario, :desde, :hasta, :limite y :offset). Ningún texto que manda el usuario entra en el SQL.
+     */
     @Override
     public PaginaDe<Fila> consultar(Long localId, String entidad, String accion, Long usuarioId, Instant desde,
             Instant hasta, int page, int size) {

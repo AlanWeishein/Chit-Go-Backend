@@ -91,7 +91,7 @@ public class PlatosAdminController {
      * viene el campo, el servicio responde "Elegí una imagen"; si pesa más de 3 MB, Spring lo corta antes de llegar
      * acá y ManejadorDeErrores da el 400.
      */
-    @PostMapping(path = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE) // la imagen viaja como archivo, no como texto en base64
+    @PostMapping(path = "/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Cambia la foto de un plato",
             description = "Permiso menu.gestionar. Multipart, en el campo imagen: JPEG o PNG, hasta 3 MB y 6000 px "
                     + "de ancho o de alto; si no, 400.")

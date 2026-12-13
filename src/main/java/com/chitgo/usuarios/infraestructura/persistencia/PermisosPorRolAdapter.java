@@ -11,7 +11,10 @@ import com.chitgo.usuarios.dominio.Permiso;
 import com.chitgo.usuarios.dominio.Rol;
 import com.chitgo.usuarios.dominio.puertos.PermisosPorRol;
 
-/** Lee los permisos de cada rol una sola vez, al arrancar: son datos fijos de V2 y no cambian sin reiniciar. */
+/**
+ * Lee los permisos de cada rol una sola vez, al arrancar: son datos fijos de las migraciones (V2, y lo que cambian
+ * V10, V11 y V12) y no cambian sin reiniciar.
+ */
 @Repository
 class PermisosPorRolAdapter implements PermisosPorRol {
 

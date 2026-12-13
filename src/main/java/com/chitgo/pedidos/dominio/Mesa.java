@@ -37,6 +37,10 @@ public class Mesa {
 
     private String motivoInhabilitacion;
 
+    /**
+     * En la práctica no llega a chocar: el escaneo y la gestión de la mesa la leen con la fila bloqueada
+     * (MesaRepository), así que dos escrituras van de a una. Si chocara, MesaRepositoryAdapter no lo pasa a 409.
+     */
     @Version
     private Integer version;
 

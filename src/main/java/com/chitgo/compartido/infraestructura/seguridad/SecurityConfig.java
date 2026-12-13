@@ -35,21 +35,21 @@ import com.chitgo.usuarios.infraestructura.seguridad.FiltroDeSesion;
  * sesión y cerrarla: el resto da 403 con el código CREDENCIAL_PROVISORIA.
  */
 @Configuration
-@EnableMethodSecurity // Prende los PreAuthorize de los controllers
+@EnableMethodSecurity // prende los @PreAuthorize de los controllers
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, CookieDeSesion cookieDeSesion, // saber leer y escribir la cookie del JWT
-            AutenticadorPorToken autenticador, RenovarSesionService renovacion, //valida el JWT y arma el usuario el autenticador, el Renovar sesion service renueva el token en cada request
+    SecurityFilterChain filterChain(HttpSecurity http, CookieDeSesion cookieDeSesion,
+            AutenticadorPorToken autenticador, RenovarSesionService renovacion,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errores) throws Exception {
 
-        ControlDeCredencialProvisoria credencialPropia = new ControlDeCredencialProvisoria(); // cre el control de credecial provisoria: el user que entra por primera vez o que le bloquearon la clave
+        ControlDeCredencialProvisoria credencialPropia = new ControlDeCredencialProvisoria();
 
         // El mismo repositorio que arma spa(), con SameSite=Strict y el Secure de la cookie de sesión.
-        CookieCsrfTokenRepository tokensCsrf = CookieCsrfTokenRepository.withHttpOnlyFalse(); // crea un repositorio de toquens CSRF en una cookie que JS si puede leer asi el front copia el header X-XSRF-TOKEN
-        tokensCsrf.setCookieCustomizer(cookie -> cookie.sameSite("Strict").secure(cookieDeSesion.esSegura())); // el navegador no manda request que vienen de otro sitio y secure si la cookie de sesion los es (solo viaja por HTTPS)
+        CookieCsrfTokenRepository tokensCsrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        tokensCsrf.setCookieCustomizer(cookie -> cookie.sameSite("Strict").secure(cookieDeSesion.esSegura()));
 
-        RequestMatcher publicas = new OrRequestMatcher( // rutas publicas
+        RequestMatcher publicas = new OrRequestMatcher(
                 pathPattern("/api/v1/ping"), pathPattern("/api/v1/public/**"),
                 pathPattern(HttpMethod.GET, "/api/v1/pantalla/*/pedidos-en-curso"),
                 // El handshake es publico; STOMP autentica el CONNECT.
@@ -65,29 +65,33 @@ public class SecurityConfig {
         // No renuevan el token: las públicas, que no piden sesión (los logins dejan la suya); /auth/sesion,
         // porque consultarla no cuenta como actividad; /auth/credencial, que deja su cookie nueva, y
         // /auth/logout, que la borra.
-        RequestMatcher noRenuevan = new OrRequestMatcher(publicas,  // las rutas que no renuevan token
+        RequestMatcher noRenuevan = new OrRequestMatcher(publicas,
                 pathPattern(HttpMethod.GET, "/api/v1/auth/sesion"),
                 pathPattern(HttpMethod.POST, "/api/v1/auth/credencial"),
                 pathPattern(HttpMethod.POST, "/api/v1/auth/logout"));
 
-        http.sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // Spring no crea nu usa sesiones del servidor.Toda la idenditad viene del JWT
+        http.sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(csrf -> csrf.spa().csrfTokenRepository(tokensCsrf))
-            .formLogin(AbstractHttpConfigurer::disable) // apaga  tres cosas que Spring trae por defecto
+            // Sin el login por formulario, el Basic ni el logout de Spring: los logins y el logout son de
+            // AutenticacionController.
+            .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
-            .addFilterBefore(new FiltroDeSesion(cookieDeSesion, autenticador, renovacion, noRenuevan), // mete FiltroDeSesion antes del filtro de login de Spring. Asi, cuando Sprig pregunte quien es, el usuario ya esta cargado desde la cookie
+            // Antes del filtro de usuario y contraseña de Spring: cuando Spring pregunta quién es, el usuario ya
+            // está cargado desde la cookie.
+            .addFilterBefore(new FiltroDeSesion(cookieDeSesion, autenticador, renovacion, noRenuevan),
                     UsernamePasswordAuthenticationFilter.class)
             // Los 401 y 403 salen como ProblemDetail desde ManejadorDeErrores.
             .exceptionHandling(excepciones -> excepciones
                 .authenticationEntryPoint((request, response, e) -> errores.resolveException(request, response, null, e))
                 .accessDeniedHandler((request, response, e) ->
                         errores.resolveException(request, response, null, credencialPropia.traducir(e))))
-            .authorizeHttpRequests(rutas -> rutas // las reglas de acceso, en orden; gana la primera que coincide:
-                .requestMatchers(publicas).permitAll() // las publicas pasan sin sesion
+            .authorizeHttpRequests(rutas -> rutas // en orden: gana la primera regla que coincide
+                .requestMatchers(publicas).permitAll()
                 // Las únicas que se pueden usar con la credencial provisoria.
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/credencial", "/api/v1/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/sesion").authenticated()
                 .anyRequest().access(credencialPropia));
-        return http.build(); // arma la cadena
+        return http.build();
     }
 }

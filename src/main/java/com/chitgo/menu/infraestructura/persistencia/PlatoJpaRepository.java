@@ -14,9 +14,13 @@ import com.chitgo.menu.dominio.Plato;
 
 interface PlatoJpaRepository extends JpaRepository<Plato, Long> {
 
-    @Query("SELECT DISTINCT p FROM Plato p JOIN FETCH p.categoria "  // Distinct es para que no traiga repetidos, JOIN FETCH para que me traja los platos con todo en una sola consulta
-            + "LEFT JOIN FETCH p.platoEtiquetas pe LEFT JOIN FETCH pe.etiqueta " // LEFT JOIN FETCH: deja pasar los platos que no tienen etiqueta
-            + "WHERE p.localId = :localId AND p.activo = TRUE") // Me trae los platos que estan activos
+    /**
+     * Con la categoría y las etiquetas en la misma consulta (JOIN FETCH). DISTINCT porque el JOIN con las etiquetas
+     * repite el plato una vez por etiqueta; LEFT para que entren los platos que no tienen ninguna.
+     */
+    @Query("SELECT DISTINCT p FROM Plato p JOIN FETCH p.categoria "
+            + "LEFT JOIN FETCH p.platoEtiquetas pe LEFT JOIN FETCH pe.etiqueta "
+            + "WHERE p.localId = :localId AND p.activo = TRUE")
     List<Plato> activosConEtiquetas(@Param("localId") Long localId);
 
     List<Plato> findByLocalIdAndIdIn(Long localId, Collection<Long> ids);

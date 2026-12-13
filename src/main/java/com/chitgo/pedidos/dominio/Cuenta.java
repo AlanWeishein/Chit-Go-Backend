@@ -46,6 +46,10 @@ public class Cuenta {
     @Column(precision = 10, scale = 2)
     private BigDecimal total;
 
+    /**
+     * Bloqueo optimista: de dos cambios a la vez, uno se guarda y el otro recibe 409. Mandar un pedido también la
+     * sube (CuentaRepository.subirVersion), así un envío y el cierre de la cuenta no pasan los dos.
+     */
     @Version
     private Integer version;
 
